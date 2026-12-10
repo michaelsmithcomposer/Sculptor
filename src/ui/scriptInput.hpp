@@ -1,0 +1,78 @@
+#pragma once
+#include "lib/utilities.hpp"
+#include "lib/shader.hpp"
+#include "textInputExt.hpp"
+
+#include "lang/runtime/runtime.hpp"
+#include "lang/runtime/functions.hpp"
+
+namespace sculptor {
+
+    class ErrorRect;
+
+    class ScriptInput : public CCNode {
+    public:
+
+        static ScriptInput* create() {
+            ScriptInput* n = new ScriptInput();
+			if (n->init()) {
+				n->autorelease();
+				return n;
+			}
+			delete n;
+			return nullptr;
+        }
+
+        void evaluate();
+
+    private:
+
+        bool init();
+        void update(float dt);
+
+        void display();        
+        
+        const lang::Error& bestError();
+      
+
+        TextInputExt* textInput;
+        CCDrawNode* drawNode;
+        NineSlice* debugRect;
+        Label* debugLabel;       
+
+        string source;
+        string log;
+        lang::Errors errors;    
+        vector<ObjectState> objects;
+
+        std::chrono::steady_clock::time_point lastEditTime; 
+        bool dirty = true;   
+
+        static constexpr CCSize size = {200, 200};
+        static constexpr float debugHeight = 12;
+        static constexpr float padding = 4;      
+        static constexpr std::chrono::steady_clock::duration editTime = std::chrono::milliseconds(300);  
+
+    };
+
+    class ErrorRect : public ShaderNode {
+    public:
+
+        static ErrorRect* create(CCPoint position, CCSize size) {
+            ErrorRect* n = new ErrorRect();
+			if (n->init(position, size)) {
+				n->autorelease();
+				return n;
+			}
+			delete n;
+			return nullptr;
+        }
+
+    private:
+
+        bool init(CCPoint position, CCSize size);
+        void update(float dt);
+
+    };
+
+}

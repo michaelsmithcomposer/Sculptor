@@ -1,0 +1,31 @@
+{
+	"geode": "6.0.0",
+	"gd": {
+		"win": "2.2091",
+		"android": "2.2091",
+		"mac": "2.2091",
+		"ios": "2.2091"
+	},
+	"id": "michael.sculptor",
+	"name": "Sculptor",
+	"version": "v1.0.0",
+	"developer": "Michael",
+	"description": "",
+	"dependencies": {
+		"alphalaneous.tinker": {
+			"version": ">=v1.2.0-beta",
+			"required": true
+		}
+	},
+	"resources": {
+		"fonts": {
+			"iosevka": {
+				"path": "res/iosevka.ttf",
+				"size":  32
+			}
+		},
+		"sprites": [
+			"res/*.png"
+		]
+	}
+}
