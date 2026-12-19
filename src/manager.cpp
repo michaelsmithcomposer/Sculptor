@@ -2,19 +2,21 @@
 #include <asp/fs/File.hpp>
 #include <asp/fs.hpp>
 
-#include "shape.hpp"
+#include "shape/shape.hpp"
+#include "lang/runtime/metaDirectives.hpp"
 #include "ui/numberInput.hpp"
 
 
-
-namespace sculptor {    
+namespace sculptor {      
 
     bool Manager::init() {
         if (!CCNode::init()) return false;
 
         createShader("debug", defaultVert, defaultFrag);
         createShader("roundedRect", defaultVert, roundedRectFrag); 
-        createShader("errorWave", defaultVert, errorWaveFrag);        
+        createShader("roundedTexture", defaultVert, roundedTextureFrag); 
+        createShader("errorWave", defaultVert, errorWaveFrag);    
+        createShader("blur", defaultVert, directionalBlurFrag);    
 
         CCSize size = CCDirector::sharedDirector()->getWinSize();       
 
@@ -39,37 +41,31 @@ namespace sculptor {
     void Manager::onReady() {
 
         lang::registerFunctions();
-
-        populateObjectList(); 
-
-        auto menu = createMenuWithButton({25, 25}, Base::create({25, 25})->with(CCSprite::create("plus.png"_spr)), [this](auto) { 
-            this->popup = ObjectSelectPopup::create([](int i) { log::info("{}", i); });
-            this->popup->show();
-        });
-        menu->setPosition(223, 150);
-        editorNode->addChild(menu);       
-
-        scriptInput = ScriptInput::create();
-        editorNode->addChild(scriptInput);
-
-        // auto dir = Mod::get()->getSaveDir();
-        // auto path = dir / "test.scmat2";
-        // File file = File::create(path).unwrap();        
-        // file.close();    
+        lang::registerMetaDirectives();
+        populateObjectList();        
         
-        schedule(schedule_selector(Manager::readFile), 0.5);
 
-        // string utf8 = path.string();
-        // int n = MultiByteToWideChar(CP_UTF8, 0, utf8.data(), (int)utf8.size(), nullptr, 0);
-        // std::wstring wide(n, L'\0');
-        // MultiByteToWideChar(CP_UTF8, 0, utf8.data(), (int)utf8.size(), wide.data(), n);
-        // auto r = reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"openas", wide.c_str(), nullptr, nullptr, SW_SHOWNORMAL));        
+        materials.push_back(Material::create(Materials::solid));       
+        materials.push_back(Material::create(Materials::vertices));        
+
+        shapes.push_back(Shape::createDefault(false));        
+        // shapes.front()->addMaterial(materials.front().get());
+      
+
+        // auto e = ScriptInput::create(shapes.front()->materials.front().get());
+        // e->setPosition(200, 0);
+        // editorNode->addChild(e); 
+
+        
+
+    
+
+      
+         
         
     }
 
-    void Manager::readFile() {
-        scriptInput->evaluate();
-    }
+    
 
     void Manager::update(float dt) {
         time += dt;
@@ -86,6 +82,16 @@ namespace sculptor {
 		scaleControlActive = (EditorUI::get()->m_scaleControl && EditorUI::get()->m_scaleControl->m_bVisible);
 		transformControlActive = (EditorUI::get()->m_transformControl && EditorUI::get()->m_transformControl->m_bVisible);
 
+        
+
+    }
+
+    vector<Material*> Manager::getMaterials() {
+        vector<Material*> result;
+        for (const auto& material : materials) {
+            result.push_back(material.get());
+        }
+        return result;
     }
 
     void Manager::scheduleForNextTouchBegan(std::function<void(CCTouch*, CCEvent*)> callback) {
@@ -111,10 +117,7 @@ namespace sculptor {
             if (tab >= objectsByTab.size()) objectsByTab.resize(tab + 1);            
             objectsByTab[tab].push_back(item->m_objectID);
         } 
-        tempCreateMenuItems().clear();
-        // for (auto& tab : objectsByTab) {            
-        //     std::ranges::sort(tab);            
-        // }        
+        tempCreateMenuItems().clear();               
     }
 
 }

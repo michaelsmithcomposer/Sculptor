@@ -1,27 +1,18 @@
 #include "scriptInput.hpp"
-#include "lib/ui/ui.hpp"
+#include "lib/ui.hpp"
+#include "material/materialInstance.hpp"
+#include "manager.hpp"
 
 
+namespace sculptor {  
 
-namespace sculptor {
-
-    void ScriptInput::evaluate() {       
-        errors.clear();
-        auto runtime = lang::Runtime {};
-        auto result = runtime.executeBlock(textInput->getString());
-        if (result.isOk()) {
-            this->log = runtime.getLog(); 
-            objects = runtime.objects;             
-        } else {
-            this->log = "";
-            errors = result.unwrapErr();                 
-        }
-    }
-
-    bool ScriptInput::init() {
+    bool ScriptInput::init(MaterialInstance* material) {
         if (!CCNode::init()) return false;
         scheduleUpdate();
 
+        this->material = material;
+
+        CCSize size = {width, manager()->getContentHeight()};
         setContentSize(size);
         setAnchorPoint({0.5, 0.5});
 
@@ -38,10 +29,9 @@ namespace sculptor {
         drawNode->setBlendFunc({GL_DST_COLOR, GL_ZERO});
         base->contentNode->addChildAtPosition(drawNode, Anchor::Center);
 
-        textInput = TextInputExt::create({size.width, size.height - debugHeight}, [&](string source) { 
-            this->source = source;
+        textInput = TextInputExt::create({size.width, size.height - debugHeight}, [&](string source) {             
             this->lastEditTime = std::chrono::steady_clock::now();
-            this->dirty = true;
+            this->editDirty = true;
             this->drawNode->clear();
         });
         textInput->getBGSprite()->setColor(ccc3BFromccc4F(Colors::page));
@@ -59,65 +49,63 @@ namespace sculptor {
         debugLabel->setLimitLabelWidth(debugRect->getContentWidth() - padding * 3);      
         debugRect->addChildAtPosition(debugLabel, Anchor::Center);
 
-        inner->updateLayout();        
+        inner->updateLayout();     
+        
+        base->contentNode->addChildAtPosition(createMenuWithButton({15, 15}, ButtonSprite::create("X"), [](auto) {}), Anchor::TopRight);
 
         return true;
     }
 
     void ScriptInput::update(float dt) {
         auto now = std::chrono::steady_clock::now();
-        if (dirty && now - lastEditTime >= editTime) {
-            dirty = false;
-            evaluate();
-            display();
-        }          
-        if (!errors.empty()) debugLabel->setString(bestError().getMessage().c_str());    
+        if (editDirty && now - lastEditTime >= editTime) {
+            editDirty = false;
+            material->setSource(textInput->getString());            
+        }            
+        display();      
+           
     }
 
     void ScriptInput::display() {
         drawNode->clear();
         drawNode->removeAllChildren();
-        if (errors.empty()) {
-            if (!log.empty()) {
+        if (GEODE_UNWRAP_EITHER(result, errors, material->scriptResult)) {            
+            if (!result.log.empty()) {
                 debugRect->setColor(ccc3BFromccc4F(Colors::logLight));
                 debugLabel->setColor(ccc3BFromccc4F(Colors::logDark));
-                debugLabel->setString(log.c_str());
+                debugLabel->setString(result.formatLog().c_str());
             } else {
                 debugRect->setColor(ccc3BFromccc4F(Colors::page));                
                 debugLabel->setString("");
             }            
-        } else {
+        } else {            
             debugRect->setColor(ccc3BFromccc4F(Colors::errorLight));
             debugLabel->setColor(ccc3BFromccc4F(Colors::errorDark));            
 
             Label* label = textInput->getContentLabel();
             auto mouse = label->getCodepointAt(label->convertToNodeSpace(getMousePos()));            
 
-            for (const auto& error : errors) {
-                auto [start, end] = error.indices(textInput->getString());
-                for (auto rect : label->getRangeRects(start, end)) {
+            for (const auto& error : errors) {                
+                for (auto rect : label->getRangeRects(error.start, error.end)) {
                     auto o = drawNode->convertToNodeSpace(label->convertToWorldSpace(rect.origin));
-                    auto errorRect = ErrorRect::create({o.x, o.y - 1}, {rect.size.width, 1.75});
+                    auto errorRect = ErrorRect::create({o.x, o.y - 1}, {rect.size.width, 1.75});                    
                     drawNode->addChild(errorRect);                                   
                 }                            
-            }          
-            
-            
-        }
+            }              
+            debugLabel->setString(bestError(errors).message.c_str());
+        }        
     }
-    const lang::Error& ScriptInput::bestError() {
+    const lang::Error& ScriptInput::bestError(lang::Errors& errors) {
         Label* label = textInput->getContentLabel();
         auto mouse = label->getCodepointAt(label->convertToNodeSpace(getMousePos()));
         int i = textInput->getCursorPos();   
-        for (const auto& error : errors) {
-            auto [start, end] = error.indices(textInput->getString());            
-            if (mouse && *mouse >= start && *mouse <= end) {
+        for (const auto& error : errors) {                        
+            if (mouse && *mouse >= error.start && *mouse <= error.end) {
                 return error;
             }
         }
-        for (const auto& error : errors) {
-            auto [start, end] = error.indices(textInput->getString());            
-            if (i >= start && i <= end) {
+        for (const auto& error : errors) {                      
+            if (i >= error.start && i <= error.end) {
                 return error;
             }
         }
@@ -136,8 +124,7 @@ namespace sculptor {
     }
 
     void ErrorRect::update(float dt) {
-        setUniform("size", getContentSize());       
-        setUniform("mouse", getMousePos() - getPosition()); 
+        setUniform("size", getContentSize());               
         setUniform("color", Colors::error);
     }
 

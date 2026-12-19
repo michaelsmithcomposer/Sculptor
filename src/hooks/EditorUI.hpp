@@ -7,8 +7,7 @@ using namespace geode::prelude;
 #include <Geode/modify/EditorUI.hpp>
 struct myEditorUI : Modify<myEditorUI, EditorUI> {
     bool init(LevelEditorLayer* editorLayer) {
-        if (!EditorUI::init(editorLayer)) return false;
-        log::info("!!!");
+        if (!EditorUI::init(editorLayer)) return false;        
         return true;
     }
 	CreateMenuItem* getCreateBtn(int id, int bg) {

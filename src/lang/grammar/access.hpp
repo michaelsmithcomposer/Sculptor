@@ -16,7 +16,7 @@ namespace sculptor::lang {
                     //
                     return Ok(runtime.inputs.at(name));
                 }
-                return Err(Errors{{ fmt::format("unknown variable or input: {}", name), start, end }});
+                return runtime.error(fmt::format("unknown variable or input: {}", name), start, end);
             }
         );
     };

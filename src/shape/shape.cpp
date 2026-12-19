@@ -1,25 +1,48 @@
-#include "shape.hpp"
+#include "shape/shape.hpp"
 #include "pathEditor/pathEditor.hpp"
+#include "material/materialSelectPopup.hpp"
 #include "manager.hpp"
+#include "shapeUI.hpp"
 
 
 namespace sculptor {
 
     Shape* Shape::createDefault(bool open) {
-        auto editor = PathEditor::createDefault(open);
+        auto editor = PathEditor::createDefault(open);        
         editor->setActive(false);
-        return Shape::create(editor);
+        return Shape::create(editor, {});
     }
-    bool Shape::init(PathEditor* pathEditor) {
-        if (!CCDrawNode::init()) return false;
+
+    vector<Material*> Shape::getMaterials() {
+        vector<Material*> result;
+        for (const auto& instance : materialInstances) {
+            result.push_back(instance->material);
+        }
+        return result;
+    }
+    void Shape::addMaterial(Material* material) {        
+        materialInstances.push_back(MaterialInstance::create(material, this));
+        if (ui) ui->updateMaterials();
+    }   
+    
+    void Shape::onMaterialEdited(Material* material) {
+        relink();
+        if (ui) ui->updateMaterials();
+    }
+
+    PathData Shape::pathData(PathEffects effects) {
+        return PathData::create(pathEditor, effects);
+    }
+
+    bool Shape::init(PathEditor* pathEditor, vector<Material*> materials) {
+        if (!CCNode::init()) return false;
         scheduleUpdate();
 
         this->pathEditor = pathEditor;
         addChild(pathEditor);
         manager()->editorNode->addChild(this);
 
-        anchorObject = ObjectState{ .ID = 211, .position = {0, 0} }.create();
-
+        anchorObject = ObjectState{ .id = 211, .position = {0, 0} }.create();
 
         pathEditedListener = PathEditedEvent(pathEditor).listen([this]() { onPathEdited(); });
         touchEndedListener = TouchEndedEvent().listen([this](CCTouch* touch) { onTouchEnded(); });
@@ -42,7 +65,7 @@ namespace sculptor {
             lastSelected = selected;	
         }
 
-        updateUI();
+        
 
     }
 
@@ -51,22 +74,19 @@ namespace sculptor {
 		anchorObject->updateCustomScaleX(bounds.size.width / gdUnit);
 		anchorObject->updateCustomScaleY(bounds.size.height / gdUnit);
 		updateLastAnchorTransform();
-        createUI();
+        ui = ShapeUI::create(this);
     }
     void Shape::onDeselect() {
 		anchorObject->updateCustomScaleX(0.1);
 		anchorObject->updateCustomScaleY(0.1);
 		updateLastAnchorTransform();
         pathEditor->setActive(false);
-        destroyUI();
+        ui->destroy();
     }
     void Shape::onPathEdited() {
         bounds = pathEditor->bounds();
 		updateAnchorPosition();
-		
-        
-
-		// rebuild();
+		rebuild();
     }
     void Shape::onTouchEnded() {
         if (anchorObject->m_isSelected) {
@@ -103,55 +123,19 @@ namespace sculptor {
 		return CCAffineTransformConcat(worldTransform, manager()->editorNode->worldToNodeTransform());
     }
 
-    void Shape::createUI() {
-        if (ui) return;
-        ui = CCNode::create();          
-        ui->setAnchorPoint({0, 0});   
-        addChild(ui);                    
-        
-        uiColumn = CCNode::create();
-        ui->addChild(uiColumn);
-        uiColumn->setLayout(SimpleColumnLayout::create()->setMainAxisAlignment(MainAxisAlignment::Start)); 
-
-        auto b = Base::create({uiWidth, uiRowHeight});        
-        b->setLayout(SimpleRowLayout::create()->setCrossAxisScaling(AxisScaling::ScaleDown)->setMinRelativeScale(nullopt));
-        b->addChild(Label::create("Path Editor", "chatFont.fnt"));   
-        auto on = BasedButtonSprite::create(CCSprite::create("eye_open.png"_spr), BaseType::Editor, (int)EditorBaseSize::Normal, (int)EditorBaseColor::Gray);
-        auto off = BasedButtonSprite::create(CCSprite::create("eye_closed.png"_spr), BaseType::Editor, (int)EditorBaseSize::Normal, (int)EditorBaseColor::Gray);
-        b->addChild(createMenuWithToggler({uiRowHeight, uiRowHeight}, on, off, [this](auto) { this->pathEditor->swapActive(); }));
-        b->updateLayout();
-
-        uiColumn->addChild(b);
-        uiColumn->updateLayout(); 
-
-    }
-    void Shape::destroyUI() {
-        if (!ui) return;
-        ui->removeFromParent();
-        ui = nullptr;
-        clear();
-    }
-    void Shape::updateUI() {
-        clear();   
-        if (!ui) return;
-        ui->setPosition(bounds.origin + CCPoint{ bounds.size.width + 10, 0 });
-        ui->setContentSize({uiWidth, bounds.size.height});  
-        ui->updateLayout();
-        uiColumn->setScaledContentSize({uiWidth, bounds.size.height});         
-        uiColumn->updateLayout();        
-        
-
-        if (selected && !pathEditor->active) {                              
-            drawDashedPath(this, ClosedPath::fromCCRect(bounds), 4 * inverseEditorScale(), 0.35, 0.25 * inverseEditorScale(), { 1, 1, 1, 1 });
-        }
-        
-    }
-
     void Shape::rebuild() {
-
+		for (auto& instance : materialInstances) {
+			instance->rebuild();
+		}	
+		relink();
     }
     void Shape::relink() {
-
+        std::vector<Ref<GameObject>> objects;		
+		for (const auto& instance : materialInstances) {
+			objects.append_range(instance->objects);
+		}
+        objects.push_back(anchorObject);
+		linkObjects(objects);
     }
 
 }

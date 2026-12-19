@@ -8,47 +8,44 @@
 
 namespace sculptor {
 
+    class MaterialInstance;
     class ErrorRect;
 
     class ScriptInput : public CCNode {
     public:
 
-        static ScriptInput* create() {
+        static ScriptInput* create(MaterialInstance* material) {
             ScriptInput* n = new ScriptInput();
-			if (n->init()) {
+			if (n->init(material)) {
 				n->autorelease();
 				return n;
 			}
 			delete n;
 			return nullptr;
-        }
-
-        void evaluate();
+        }        
 
     private:
 
-        bool init();
+        bool init(MaterialInstance* material);
         void update(float dt);
 
         void display();        
         
-        const lang::Error& bestError();
+        const lang::Error& bestError(lang::Errors& errors);
       
+        MaterialInstance* material;
 
         TextInputExt* textInput;
         CCDrawNode* drawNode;
         NineSlice* debugRect;
-        Label* debugLabel;       
-
-        string source;
-        string log;
-        lang::Errors errors;    
-        vector<ObjectState> objects;
+        Label* debugLabel;          
+       
 
         std::chrono::steady_clock::time_point lastEditTime; 
-        bool dirty = true;   
+        bool editDirty = true;   
+        bool parseDirty = true;
 
-        static constexpr CCSize size = {200, 200};
+        static constexpr float width = 200;
         static constexpr float debugHeight = 12;
         static constexpr float padding = 4;      
         static constexpr std::chrono::steady_clock::duration editTime = std::chrono::milliseconds(300);  

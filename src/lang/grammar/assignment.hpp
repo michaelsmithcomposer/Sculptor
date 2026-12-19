@@ -14,7 +14,7 @@ namespace sculptor::lang {
         static constexpr auto value = lexy::callback_with_state<MaybeValue>(
             [](Runtime& runtime, const char* start, string name, MaybeValue maybeValue, const char* end) -> MaybeValue {
                 GEODE_UNWRAP_INTO(Value value, maybeValue);    
-                return asMaybeValue(runtime.executeAssignment(name, value), start, end);
+                return runtime.executeAssignment(name, value).map([]() { return std::monostate{}; }).mapErr([&](auto message) { return runtime.error(message, start, end).unwrapErr(); });
             }
         );
     };

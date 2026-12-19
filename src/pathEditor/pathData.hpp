@@ -4,7 +4,18 @@
 
 namespace sculptor {
 
-    struct PathData {
+    class PathEditor;
+
+    struct PathEffects {
+        float inflate;
+    };
+
+    struct PathData {        
+
+        PathData (bool open, const Paths& paths, const ClosedPath& spanningPath, PathEffects effects);
+        static PathData create(PathEditor* editor, PathEffects effects);
+        static PathData createDefault(PathEffects effects);
+
         CCPoints vertices;
         Lines edges;
         Paths paths;

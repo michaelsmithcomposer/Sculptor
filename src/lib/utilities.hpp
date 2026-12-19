@@ -30,11 +30,13 @@ namespace sculptor {
 	static constexpr float HALF_PI = M_PI / 2;    
 
     namespace Colors {
+        static ccColor4F white = ccc4f(1, 1, 1, 1);
+        static ccColor4F black = ccc4f(0, 0, 0, 1);
         static ccColor4F light = ccc4f(0.8, 0.8, 0.8, 1.0);
         static ccColor4F dark = ccc4f(0.38, 0.404, 0.451, 1.0);
         static ccColor4F selection = ccc4f(0.812, 0.867, 0.988, 1.0);
         static ccColor4F favourites = ccc4f(1, 0.969, 0.827, 1.0);     
-        static ccColor4F base = ccc4f(0, 0, 0, 0.33);   
+        static ccColor4F shadow = ccc4f(0, 0, 0, 0.44);   
         static ccColor4F page = ccc4f(1, 0.992, 0.98, 1);
         static ccColor4F logLight = ccc4f(0.741, 1, 0.722, 1);
         static ccColor4F logDark = ccc4f(0.231, 0.51, 0.212, 1);
@@ -137,13 +139,13 @@ namespace sculptor {
 	}
 
     inline void linkObjects(vector<Ref<GameObject>> objects) {
-        int ID = ++LevelEditorLayer::get()->m_lastUsedLinkedID;
+        int id = ++LevelEditorLayer::get()->m_lastUsedLinkedID;
 		CCArray* arr = CCArray::create();
 		for (auto& object : objects) {
-			object->m_linkedGroup = ID;
+			object->m_linkedGroup = id;
 			arr->addObject(object);
 		}
-		LevelEditorLayer::get()->m_linkedGroupDict->setObject(arr, ID);
+		LevelEditorLayer::get()->m_linkedGroupDict->setObject(arr, id);
     }
 
     inline float inverseEditorScale() { return 1 / LevelEditorLayer::get()->m_objectLayer->getScale(); }
@@ -152,7 +154,6 @@ namespace sculptor {
         static vector<Ref<CreateMenuItem>> v;
         return v;
     }  
-
     
 
     //  

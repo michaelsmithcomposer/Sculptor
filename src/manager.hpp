@@ -3,12 +3,17 @@
 
 #include "ui/objectSelectPopup.hpp"
 #include "ui/scriptInput.hpp"
+#include "material/material.hpp"
 
 
 namespace sculptor {
 
+    class Shape;
+    class Material;
+
     class Manager : public CCNode {
     public:
+        
         static Manager* create() {
             Manager* n = new Manager();
             if (n->init()) {
@@ -20,6 +25,8 @@ namespace sculptor {
         }        
         static Manager* get() { return instance; }
 
+        vector<Material*> getMaterials();
+
         void scheduleForNextTouchBegan(std::function<void(CCTouch*, CCEvent*)>);
 		void scheduleForNextTouchEnded(std::function<void(CCTouch*, CCEvent*)>);
         vector<int> objectsFromTab(int tab);
@@ -30,20 +37,24 @@ namespace sculptor {
 		bool scaleControlActive = false;
 		bool transformControlActive = false;  
 
-        
+               
         
     private:
 
         bool init();
         void onReady();
         void update(float dt);
-
-        void readFile();
+     
         void populateObjectList();
 
         inline static Manager* instance = nullptr;
         float time = 0;
         bool ready = false;        
+
+        //
+
+        vector<Shape*> shapes;
+        vector<unique_ptr<Material>> materials; 
 
         //
 
@@ -55,8 +66,10 @@ namespace sculptor {
 
         vector<vector<int>> objectsByTab;
 
-        ScriptInput* scriptInput;
+        
+        //
 
+    
         
 
     };

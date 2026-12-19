@@ -45,8 +45,7 @@ namespace sculptor {
                 else break;
             }
         } 
-        if (focusIndex) {
-            log::info("{}", *focusIndex);
+        if (focusIndex) {           
             setCharacterColor(*focusIndex, ccc4(169, 228, 255, 255));
         }
         

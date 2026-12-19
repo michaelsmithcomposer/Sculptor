@@ -76,7 +76,7 @@ namespace sculptor::lang {
 		static constexpr auto value = lexy::callback_with_state<MaybeValue>(
 			[](Runtime& runtime, MaybeValue value)                                                                  -> MaybeValue { return value; },
 			[](Runtime& runtime, MaybeValue value, lexy::nullopt)                                                   -> MaybeValue { return value; },
-			[](Runtime& runtime, MaybeValue value, vector<Field> fields)                                            -> MaybeValue { return accessFieldList(value, fields); },
+			[](Runtime& runtime, MaybeValue value, vector<Field> fields)                                            -> MaybeValue { return runtime.accessFieldList(value, fields); },
 
 			[](Runtime& runtime, lexy::op<op_negate>,                            const char* end, MaybeValue value) -> MaybeValue { return runtime.tryFunctionCall("negate",            {{ "value", value, end - 1, end }}); },
 			[](Runtime& runtime, lexy::op<op_not>,                               const char* end, MaybeValue value) -> MaybeValue { return runtime.tryFunctionCall("not",               {{ "value", value, end - 1, end }}); },

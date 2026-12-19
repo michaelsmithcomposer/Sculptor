@@ -2,9 +2,10 @@
 #include "lib/utilities.hpp"
 #include "lib/geometry.hpp"
 #include "pathNode.hpp"
-#include "pathData.hpp"
 
 namespace sculptor {    
+
+    
 
     class PathEditor : public CallbackLayer {
     public:
@@ -27,14 +28,13 @@ namespace sculptor {
 
         void setActive(bool active);
         void swapActive();
-        void transformPath(CCAffineTransform transform);
-        PathData toPathData(float inflate);
+        void transformPath(CCAffineTransform transform);        
 
         CCRect bounds();
 
         bool active = false;
 
-            
+        friend class PathData;
 
     protected:
 
@@ -50,9 +50,10 @@ namespace sculptor {
         void convertNode(PathNode* node);
         
         vector<vector<PathNode*>> segments();
-        vector<vector<PathNode*>> spanningSegments(PathNode* origin = nullptr);     
         
-        Path approximateSegment(vector<PathNode*> segment);        
+        
+        Path approximateSegment(vector<PathNode*> segment);  
+        void approximateSpanningPath(Path& result, PathNode* origin = nullptr);     
 
         vector<PathNode*> nodes;        
         PathNode* root = nullptr;

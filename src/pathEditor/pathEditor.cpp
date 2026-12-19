@@ -48,52 +48,7 @@ namespace sculptor {
             }
 		}
 		onEdit();
-    }
-    PathData PathEditor::toPathData(float inflate) {
-        PathData result;
-        PathsD unionResult;
-        PathsD spanningPathsD = { spanningPath.toPathD() };
-		if (!open) {				
-			unionResult = InflatePaths(Union(spanningPathsD, FillRule::EvenOdd), inflate, JoinType::Miter, EndType::Polygon);					
-		} else if (inflate > 0) {
-            unionResult = Union(InflatePaths(spanningPathsD, inflate, JoinType::Round, EndType::Round, 2, 2, 0.1), FillRule::EvenOdd);
-        } 
-		for (const auto& path : unionResult) {
-			result.polygons.push_back(ClosedPath(path));
-		}
-		if (inflate == 0) {
-			result.paths = paths;			
-		}
-		else {
-			for (const auto& closedPath : result.polygons) {							
-				auto path = Path(closedPath.points);
-				path.points.push_back(closedPath.points.front());
-				result.paths.push_back(path);			
-			}
-		}
-		for (const auto& path : result.paths) {		
-			for (const auto& point : path.points) {
-				if (!std::ranges::contains(result.vertices, point)) {
-					result.vertices.push_back(point);
-				}
-			}
-			for (const auto& edge : path.edges()) {
-				if (!std::ranges::contains(result.edges, edge)) {
-					result.edges.push_back(edge);
-				}
-			}
-		}
-		PathsD source;
-		PathsD triangulation;
-		for (const auto& path : result.polygons) {
-			source.push_back(path.toPathD());
-		}
-		Triangulate(source, 6, triangulation);
-		for (auto& triangle : triangulation) {
-			result.triangles.push_back(ClosedPath(triangle));
-		}
-		return result;
-    }
+    }   
 
     CCRect PathEditor::bounds() {        
         return spanningPath.bounds();
@@ -132,12 +87,8 @@ namespace sculptor {
                 drawPath(drawNode, path, 0.25 * scale, { 1, 1, 1, 1 });
             }                           
         }
-        for (const auto& segment : spanningSegments()) {           
-            Path path = approximateSegment(segment);            
-            for (int i = 0; i < path.points.size() - 1; i++) {
-                spanningPath.points.push_back(path.points[i]);
-            }
-        }  
+        approximateSpanningPath(spanningPath);
+         
         for (const auto& node : nodes) {            
             if (active && node->type == Type::Vertex && node->spline) {      
                 CCPoint in = convertToNodeSpace(node->splineNode->convertToWorldSpace(node->inSplineHandle->getPosition()));
@@ -362,30 +313,7 @@ namespace sculptor {
         }
         return result;
     }
-    vector<vector<PathNode*>> PathEditor::spanningSegments(PathNode* origin) {        
-        vector<vector<PathNode*>> result;
-        if (!origin) origin = root;
-        if (open) {            
-            for (auto& child : origin->children) {
-                PathNode* vertex = child->nextVertex();
-                vector<PathNode*> segment = vertex->parentSegment();
-                auto reversed = segment;
-                std::ranges::reverse(reversed);
-                result.push_back(reversed);
-                result.append_range(spanningSegments(vertex));
-                result.push_back(segment);
-            }
-        } else {            
-            auto node = origin;
-            do {               
-                node = node->children.front()->nextVertex();                
-                vector<PathNode*> segment = node->parentSegment();               
-                std::ranges::reverse(segment);
-                result.push_back(segment);
-            } while (node != origin);
-        }
-        return result;
-    }
+  
 
     Path PathEditor::approximateSegment(vector<PathNode*> segment) {                         
         CCPoint start = segment.front()->getPosition();
@@ -399,6 +327,28 @@ namespace sculptor {
         if (segment.back()->spline) path.points.push_back(end + segment.back()->inSplineHandle->getPosition());
         path.points.push_back(end);
         return BezierCurve(path.points).approximate(quality);        
+    }
+    void PathEditor::approximateSpanningPath(Path& result, PathNode* origin) {         
+        if (!origin) origin = root;
+        if (open) {            
+            for (auto& child : origin->children) {
+                PathNode* vertex = child->nextVertex();
+                Path approx = approximateSegment(vertex->parentSegment());
+                auto reversed = approx;
+                std::ranges::reverse(reversed.points);
+                for (int i = 0; i < reversed.points.size() - 1; i++) result.points.push_back(reversed.points[i]);
+                approximateSpanningPath(result, vertex);
+                for (int i = 0; i < approx.points.size() - 1; i++) result.points.push_back(approx.points[i]);
+            }
+        } else {            
+            PathNode* node = origin;
+            do {               
+                node = node->children.front()->nextVertex();                
+                Path approx = approximateSegment(node->parentSegment());             
+                std::ranges::reverse(approx.points);
+                for (int i = 0; i < approx.points.size() - 1; i++) result.points.push_back(approx.points[i]);
+            } while (node != origin);
+        }        
     }
    
 

@@ -18,15 +18,15 @@ namespace sculptor::lang {
         );
         static constexpr auto value = lexy::callback_with_state<MaybeValue>(
             [](Runtime& runtime, const char* start, MaybeValue maybePredicate, string_view source, lexy::nullopt, const char* end) -> MaybeValue {
-                GEODE_UNWRAP_INTO(bool predicate, as<bool>(maybePredicate, start, end));
+                GEODE_UNWRAP_INTO(bool predicate, as<bool>(maybePredicate).mapErr([&](auto) { return runtime.error("if predicate must be bool", start, end).unwrapErr(); }));
                 return asMaybeValue(runtime.executeIfStatement(source, nullopt, predicate));
             },
             [](Runtime& runtime, const char* start, MaybeValue maybePredicate, string_view ifSource, string_view elseSource, const char* end) -> MaybeValue {
-                GEODE_UNWRAP_INTO(bool predicate, as<bool>(maybePredicate, start, end));
+                GEODE_UNWRAP_INTO(bool predicate, as<bool>(maybePredicate).mapErr([&](auto) { return runtime.error("if predicate must be bool", start, end).unwrapErr(); }));
                 return asMaybeValue(runtime.executeIfStatement(ifSource, elseSource, predicate));
             }
         );
 
-    };
+    }; 
 
 }

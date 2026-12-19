@@ -14,7 +14,7 @@ namespace sculptor {
 
         bg->contentNode->setLayout(SimpleColumnLayout::create());
 
-        NineSlice* titleRow = roundedRect({size.width, rowHeight}, Colors::base, "shadow_inner.png"_spr);             
+        NineSlice* titleRow = roundedRect({size.width, rowHeight}, Colors::shadow, "shadow_inner.png"_spr);             
         CCMenu* titleMenu = CCMenu::create();
         titleMenu->setContentSize(titleRow->getContentSize());       
         titleMenu->setLayout(SimpleRowLayout::create()->setMainAxisAlignment(MainAxisAlignment::End)->setCrossAxisScaling(AxisScaling::Scale)->setMinRelativeScale(nullopt)->setPadding(Padding{3, 3, 3, 3}));
@@ -28,7 +28,7 @@ namespace sculptor {
         bg->contentNode->addChild(mainRow);
         bg->contentNode->updateLayout();
 
-        NineSlice* tabColumn = roundedRect({tabColumnWidth, mainRow->getContentHeight()}, Colors::base, "shadow_inner.png"_spr);         
+        NineSlice* tabColumn = roundedRect({tabColumnWidth, mainRow->getContentHeight()}, Colors::shadow, "shadow_inner.png"_spr);         
         tabMenu = CCMenu::create();
         tabMenu->setContentSize(tabColumn->getContentSize());        
         tabMenu->setLayout(ColumnLayout::create()->setGrowCrossAxis(true)->setGap(0)->setPadding(Padding::horizontal(4)));
@@ -50,7 +50,7 @@ namespace sculptor {
         rightColumn->setContentSize({arrowColumnWidth, mainNode->getContentHeight()});    
         rightColumn->setLayout(SimpleColumnLayout::create()->setMainAxisAlignment(MainAxisAlignment::Center)->setMainAxisScaling(AxisScaling::Scale)->setMinRelativeScale(nullopt)->setPadding(Padding{0, 0, 4, 0}));       
 
-        NineSlice* mainColumn = roundedRect({mainNode->getContentWidth() - arrowColumnWidth * 2, mainNode->getContentHeight()}, Colors::base, "shadow_inner.png"_spr); 
+        NineSlice* mainColumn = roundedRect({mainNode->getContentWidth() - arrowColumnWidth * 2, mainNode->getContentHeight()}, Colors::shadow, "shadow_inner.png"_spr); 
         mainMenu = CCMenu::create();
         mainMenu->setContentSize(mainColumn->getContentSize());
         mainMenu->setLayout(RowLayout::create()->setGrowCrossAxis(true)->setGap(0));
@@ -114,14 +114,14 @@ namespace sculptor {
         vector<int> favourites = Mod::get()->getSavedValue<vector<int>>("favourite-objects", {});
         for (int i = page * itemsPerPage; i < (page + 1) * itemsPerPage; i++) {
             if (i < tabObjects.size()) {
-                int ID = tabObjects[i];
-                ccColor4F color = (std::ranges::contains(favourites, ID)) ? Colors::favourites : (setFavourites ? Colors::selection : Colors::light);
-                mainMenu->addChild(CCMenuItemExt::createSpriteExtra(Base::create(itemSize, color)->with(createObjectSprite(ID)), [this, ID](auto) { 
+                int id = tabObjects[i];
+                ccColor4F color = (std::ranges::contains(favourites, id)) ? Colors::favourites : (setFavourites ? Colors::selection : Colors::light);
+                mainMenu->addChild(CCMenuItemExt::createSpriteExtra(Base::create(itemSize, color)->with(createObjectSprite(id)), [this, id](auto) { 
                     if (this->setFavourites) {
-                        this->toggleFavouriteObject(ID);
+                        this->toggleFavouriteObject(id);
                         this->updateUI();
                     } else {
-                        this->callback(ID);
+                        this->callback(id);
                         this->onClose(nullptr);
                     }
                 }));
@@ -130,12 +130,12 @@ namespace sculptor {
         mainMenu->updateLayout();
     }
     
-    void ObjectSelectPopup::toggleFavouriteObject(int ID) {
+    void ObjectSelectPopup::toggleFavouriteObject(int id) {
         vector<int> objects = Mod::get()->getSavedValue<vector<int>>("favourite-objects", {});
-        if (std::ranges::contains(objects, ID)) {
-            std::erase(objects, ID);
+        if (std::ranges::contains(objects, id)) {
+            std::erase(objects, id);
         } else {
-            objects.push_back(ID);
+            objects.push_back(id);
         }
         Mod::get()->setSavedValue("favourite-objects", objects);
     } 

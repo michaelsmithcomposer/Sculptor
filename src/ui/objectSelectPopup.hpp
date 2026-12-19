@@ -1,6 +1,6 @@
 #pragma once
 #include "lib/utilities.hpp"
-#include "lib/ui/ui.hpp"
+#include "lib/ui.hpp"
 
 namespace sculptor {
 
@@ -23,7 +23,7 @@ namespace sculptor {
         
         void updateUI();
 
-        void toggleFavouriteObject(int ID);
+        void toggleFavouriteObject(int id);
              
         std::function<void(int)> callback;
         int tab = 0;

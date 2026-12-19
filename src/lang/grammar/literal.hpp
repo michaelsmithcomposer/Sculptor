@@ -12,7 +12,7 @@ namespace sculptor::lang {
 		static constexpr auto value = lexy::callback<MaybeValue>(
 			[](auto lex) -> MaybeValue {
 				string str(lex.begin(), lex.end());
-				return numFromString<float>(str).mapErr([&](auto) { return Errors{{ fmt::format("bad float literal: {}", str), lex.begin(), lex.end() }}; });
+				return numFromString<float>(str).mapErr([&](auto) { return Errors{{ fmt::format("bad float literal: {}", str), 0, 0 }}; });
 			}
 		);
 	};

@@ -31,10 +31,10 @@ namespace sculptor::lang {
 		}();
         static constexpr auto value = lexy::callback_with_state<MaybeValue>(
             [](Runtime& runtime, const char* start, string name, RawArguments arguments, const char* end) -> MaybeValue {
-                if (!functions.contains(name)) return Err(Errors{{ fmt::format("unknown function: {}", name), start, end }});
+                if (!functions.contains(name)) return runtime.error(fmt::format("unknown function: {}", name), start, end);
                 Function function = functions.at(name);
 
-                Result<Arguments, Errors> r = resolveArguments(name, arguments, function.signature);
+                Result<Arguments, Errors> r = runtime.resolveArguments(name, arguments, function.signature);
                 if (r.isErr()) return asMaybeValue(r);
                 
                 return function.body(runtime, r.unwrap());

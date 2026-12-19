@@ -13,17 +13,19 @@ namespace sculptor {
             char c = lastCharacter();
             int i = getCursorPos();           
 
-            if (closedBrace && closedBrace == c) {
-                removeCharacter(i);                               
-            }
+            // TODO - Fix brace completion
 
-            char brace = closingBrace(c);
-            if (brace) {
-                closedBrace = brace;
-                insertCharacter(i, brace);
-            } else {
-                closedBrace = '\0';
-            }             
+            // if (closedBrace && closedBrace == c) {
+            //     removeCharacter(i);                               
+            // }
+
+            // char brace = closingBrace(c);
+            // if (brace) {
+            //     closedBrace = brace;
+            //     insertCharacter(i, brace);
+            // } else {
+            //     closedBrace = '\0';
+            // }             
             
             callback(getString());            
         });          

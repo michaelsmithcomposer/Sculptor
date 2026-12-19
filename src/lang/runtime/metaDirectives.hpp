@@ -10,7 +10,7 @@ namespace sculptor::lang {
         string name;
         vector<string> idSignature;
         std::function<Signature(IdArguments)> resolveSignature;
-        std::function<MaybeErrors(Runtime&, Arguments)> body;
+        std::function<MaybeErrors(Runtime&, IdArguments, Arguments)> body;
     };
 
     inline unordered_map<string, MetaDirective> metaDirectives = {};

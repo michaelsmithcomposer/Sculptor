@@ -20,9 +20,18 @@ namespace sculptor::lang {
         bool operator==(const Transform&) const = default;
     };
 
+    struct HSV {
+        float hue;
+        float saturation;
+        float value;
+        bool absoluteSaturation;
+        bool absoluteValue;
+        bool operator==(const HSV&) const = default;
+    };
+
     struct List;
 
-    using Value = std::variant<float, bool, Point, Line, Triangle, Box, Transform, List, std::monostate>;
+    using Value = std::variant<float, bool, Point, Line, Triangle, Box, Transform, HSV, List, std::monostate>;
 
     struct List {
         vector<Value> elements;
@@ -31,49 +40,58 @@ namespace sculptor::lang {
 
     struct Error {        
         string message;
-        const char* start;
-        const char* end;
-
-        std::pair<size_t, size_t> indices(string_view source) const {
-            return { size_t(start - source.data()), size_t(end - source.data()) };
-        }
-        string getMessage() const {
-            return fmt::format("{}", message);
-        }
-        string getMessageWithPosition() const {
-            return fmt::format("(...) Error: {}", message);
-        }
+        size_t start;
+        size_t end;
     };
     using Errors = vector<Error>;
 
     using MaybeValue = Result<Value, Errors>;
     using MaybeErrors = Result<void, Errors>;
 
+   
+
+    struct ScriptParse {              
+        ObjectStates objects;
+        vector<string> log;   
+        
+        string formatLog() {        
+            if (log.empty()) return "";        
+            string result = log.front();
+            for (int i = 1; i < log.size(); i++) {
+                result.append(fmt::format("; {}", log[i]));
+            }  
+            return result;        
+        }
+    };
+    using ScriptResult = Result<ScriptParse, Errors>;
+
     
 
     template <typename T>
-    string typeOf() { return "none"; }
-    template <> inline string typeOf<float>() { return "float"; }
-    template <> inline string typeOf<bool>() { return "bool"; }
-    template <> inline string typeOf<Point>() { return "Point"; }
-    template <> inline string typeOf<Line>() { return "Line"; }
-    template <> inline string typeOf<Triangle>() { return "Triangle"; }
-    template <> inline string typeOf<Box>() { return "Box"; }
-    template <> inline string typeOf<Transform>() { return "Transform"; }
-    template <> inline string typeOf<List>() { return "List"; }
+    string typeName() { return "none"; }
+    template <> inline string typeName<float>() { return "float"; }
+    template <> inline string typeName<bool>() { return "bool"; }
+    template <> inline string typeName<Point>() { return "Point"; }
+    template <> inline string typeName<Line>() { return "Line"; }
+    template <> inline string typeName<Triangle>() { return "Triangle"; }
+    template <> inline string typeName<Box>() { return "Box"; }
+    template <> inline string typeName<Transform>() { return "Transform"; }
+    template <> inline string typeName<HSV>() { return "HSV"; }
+    template <> inline string typeName<List>() { return "List"; }
 
-    inline string typeOf(const Value& value) {
+    inline string typeName(const Value& value) {
         return std::visit(
             overloaded{
-                [](float _)     { return typeOf<float>(); },
-                [](bool _)      { return typeOf<bool>(); },
-                [](Point _)     { return typeOf<Point>(); },
-                [](Line _)      { return typeOf<Line>(); },
-                [](Triangle _)  { return typeOf<Triangle>(); },                
-                [](Box _)       { return typeOf<Box>(); },
-                [](Transform _) { return typeOf<Transform>(); },
-                [](List _)      { return typeOf<List>(); },
-                [](auto)        { return typeOf<std::monostate>(); },
+                [](float _)     { return typeName<float>(); },
+                [](bool _)      { return typeName<bool>(); },
+                [](Point _)     { return typeName<Point>(); },
+                [](Line _)      { return typeName<Line>(); },
+                [](Triangle _)  { return typeName<Triangle>(); },                
+                [](Box _)       { return typeName<Box>(); },
+                [](Transform _) { return typeName<Transform>(); },
+                [](HSV _)       { return typeName<HSV>(); },
+                [](List _)      { return typeName<List>(); },
+                [](auto)        { return typeName<std::monostate>(); },
             }, 
             value
         );
@@ -82,22 +100,34 @@ namespace sculptor::lang {
     template <typename T> 
     Result<T> as(const Value& value) {
         if (std::holds_alternative<T>(value)) return Ok(std::get<T>(value));
-        return Err("Expected {}, got {}", typeOf<T>(), typeOf(value));
+        return Err("Expected {}, got {}", typeName<T>(), typeName(value));
     }
-    template <typename T>
-    Result<T, Errors> as(MaybeValue value, const char* start, const char* end) {
-        GEODE_UNWRAP_INTO(Value v, value);
-        return as<T>(v).mapErr([&](string message) { return Errors {{ message, start, end }}; });
-    }
-
-    inline MaybeValue asMaybeValue(Result<> v, const char* start, const char* end) {
-        return v.map([] { return std::monostate{}; }).mapErr([&](string message) { return Errors{{message, start, end}}; });
+    template <typename T> 
+    Result<T> as(const MaybeValue& value) {
+        if (GEODE_UNWRAP_EITHER(v, _, value)) {
+            if (std::holds_alternative<T>(v)) return Ok(std::get<T>(v));
+            return Err("Expected {}, got {}", typeName<T>(), typeName(v));
+        }    
+        //TODO
+        return Err("msg");        
     }
 
     template <typename T>
     MaybeValue asMaybeValue(Result<T, Errors> v) {
         return v.map([] { return std::monostate{}; });
     }
+
+	template <typename T>
+	concept ValueType = requires(T value) { Value{ value }; };
+
+	template<ValueType T>
+	inline MaybeValue listFromVector(vector<T> vec) {
+		List result;		
+		for (const auto& value : vec) {
+			result.elements.emplace_back(value);
+		}
+		return Ok(result);
+	}
 
 }
 
@@ -119,6 +149,17 @@ struct fmt::formatter<sculptor::lang::Transform> {
 	}
 	auto format(const sculptor::lang::Transform& transform, fmt::format_context& ctx) const {
 		fmt::format_to(ctx.out(), "Transform [position: {}, rotation: {}, scale: {}, flipX: {}, flipY: {}]", transform.position, transform.rotation, transform.scale, transform.flipX, transform.flipY);
+		return ctx.out();
+	}
+};
+
+template <>
+struct fmt::formatter<sculptor::lang::HSV> {
+	constexpr auto parse(fmt::format_parse_context& ctx) {
+		return ctx.begin();
+	}
+	auto format(const sculptor::lang::HSV& hsv, fmt::format_context& ctx) const {
+		fmt::format_to(ctx.out(), "HSV [hue: {}, saturation: {}, value: {}, absoluteSaturation: {}, absoluteValue: {}]", hsv.hue, hsv.saturation, hsv.value, hsv.absoluteSaturation, hsv.absoluteValue);
 		return ctx.out();
 	}
 };

@@ -23,18 +23,19 @@ namespace sculptor::lang {
             );
 		}();
         static constexpr auto value = lexy::callback_with_state<MaybeValue>(
-            [](Runtime& runtime, const char* start, string name, vector<string> idArguments, RawArguments arguments, const char* end) -> MaybeValue {
-                if (metaDirectives.contains(name)) return Err(Errors{{ fmt::format("unknown directive {}", name), start, end }});
-                MetaDirective directive = metaDirectives.at(name);
-
-                Result<IdArguments> r = resolveIdArguments(name, idArguments, directive.idSignature);
-                if (r.isErr()) return Err(Errors{{ r.unwrapErr(), start, end }});
-
-                Signature signature = directive.resolveSignature(r.unwrap());
-                Result<Arguments, Errors> e = resolveArguments(name, arguments, signature);
-                if (e.isErr()) return asMaybeValue(e);
-                
-                return asMaybeValue(directive.body(runtime, e.unwrap()));                
+            [](Runtime& runtime, const char* start, string name, vector<string> maybeIdArguments, RawArguments maybeArguments, const char* end) -> MaybeValue {
+                if (!metaDirectives.contains(name)) return runtime.error(fmt::format("unknown directive: {}", name), start, end);
+                MetaDirective directive = metaDirectives.at(name);               
+                if (GEODE_UNWRAP_EITHER(idArguments, idArgumentsError, resolveIdArguments(name, maybeIdArguments, directive.idSignature))) {
+                    Signature signature = directive.resolveSignature(idArguments);
+                    if (GEODE_UNWRAP_EITHER(arguments, argumentsError, runtime.resolveArguments(name, maybeArguments, signature))) {
+                        return asMaybeValue(directive.body(runtime, idArguments, arguments));
+                    } else {
+                        return Err(argumentsError);
+                    }                     
+                } else { 
+                    return runtime.error(idArgumentsError, start, end);  
+                }                                     
             }
         );
     };    
