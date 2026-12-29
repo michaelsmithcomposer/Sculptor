@@ -124,7 +124,7 @@ namespace sculptor::lang {
                 auto& [box] = *args;
                 Point position = lerp(box.a, box.b, 0.5);
                 Point offset = box.a - box.b;
-                float rotation = atan2(offset.y, offset.x);
+                float rotation = CC_RADIANS_TO_DEGREES(atan2(offset.y, offset.x));
 				return Ok(Transform{
 					.position = position,
 					.rotation = Point{rotation, rotation},
@@ -133,6 +133,21 @@ namespace sculptor::lang {
             }            
             return runtime.typeError("box_transform", arguments);
         }});   
+
+        fn({"line_transform", {{"line", std::monostate{}}, {"width", 1.f}}, [](Runtime& runtime, Arguments arguments) -> MaybeValue {
+            if (auto args = arguments.as<Line, float>()) {
+                auto& [line, width] = *args;
+                Point position = lerp(line.a, line.b, 0.5);
+                Point offset = line.a - line.b;
+                float rotation = CC_RADIANS_TO_DEGREES(atan2(offset.y, offset.x));
+				return Ok(Transform{
+					.position = position,
+					.rotation = Point{rotation, rotation},
+					.scale = Point{offset.getLength() / gdUnit, width}					
+				});
+            }            
+            return runtime.typeError("line_transform", arguments);
+        }});  
         
     }
 

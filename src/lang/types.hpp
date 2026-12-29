@@ -4,6 +4,7 @@
 #include <lexy/callback.hpp>
 #include "lib/utilities.hpp"
 #include "lib/geometry.hpp"
+#include "lib/pathData.hpp"
 
 namespace sculptor::lang {
 
@@ -51,7 +52,7 @@ namespace sculptor::lang {
     };
     
 
-    using Value = std::variant<std::monostate, float, bool, Point, Line, Triangle, Box, Transform, ObjectId, ColorChannel, Color, Hsv, List>;
+    using Value = std::variant<std::monostate, float, bool, Point, Line, Triangle, Box, PathData, Transform, ObjectId, ColorChannel, Color, Hsv, List>;
 
     struct List {
         vector<Value> elements;
@@ -62,14 +63,7 @@ namespace sculptor::lang {
 		string name;
 		const char* start;
 		const char* end;
-	};
-
-    // struct Field {
-    //     string name;
-    //     const char* start;
-    //     const char* end;
-    // };
-   
+	};  
 
     struct Input {
         string name;
@@ -121,6 +115,7 @@ namespace sculptor::lang {
     template <> inline string typeName<Line>() { return "Line"; }
     template <> inline string typeName<Triangle>() { return "Triangle"; }
     template <> inline string typeName<Box>() { return "Box"; }
+    template <> inline string typeName<PathData>() { return "PathData"; }
     template <> inline string typeName<Transform>() { return "Transform"; }
     template <> inline string typeName<ObjectId>() { return "ObjectId"; }
     template <> inline string typeName<ColorChannel>() { return "ColorChannel"; }
@@ -170,78 +165,10 @@ namespace sculptor::lang {
 		return Ok(result);
 	}
 
-    Result<Value> getValueField(const Value& value, const string& name);
-    Result<> setValueField(Value& value, const string& name, const Value& fieldValue);
-    Result<> setValueFields(Value& value, const std::span<Identifier>& fields, const Value& fieldValue);
+
 
 
 }
-
-// template <>
-// struct fmt::formatter<sculptor::lang::List> {
-// 	constexpr auto parse(fmt::format_parse_context& ctx) {
-// 		return ctx.begin();
-// 	}
-// 	auto format(const sculptor::lang::List& list, fmt::format_context& ctx) const {
-// 		fmt::format_to(ctx.out(), "List");
-// 		return ctx.out();
-// 	}
-// };
-
-// template <>
-// struct fmt::formatter<sculptor::lang::Transform> {
-// 	constexpr auto parse(fmt::format_parse_context& ctx) {
-// 		return ctx.begin();
-// 	}
-// 	auto format(const sculptor::lang::Transform& transform, fmt::format_context& ctx) const {
-// 		fmt::format_to(ctx.out(), "Transform [position: {}, rotation: {}, scale: {}, flipX: {}, flipY: {}]", transform.position, transform.rotation, transform.scale, transform.flipX, transform.flipY);
-// 		return ctx.out();
-// 	}
-// };
-
-// template <>
-// struct fmt::formatter<sculptor::lang::ObjectId> {
-// 	constexpr auto parse(fmt::format_parse_context& ctx) {
-// 		return ctx.begin();
-// 	}
-// 	auto format(const sculptor::lang::ObjectId& objectId, fmt::format_context& ctx) const {
-// 		fmt::format_to(ctx.out(), "ObjectId: {}", objectId.value);
-// 		return ctx.out();
-// 	}
-// };
-
-// template <>
-// struct fmt::formatter<sculptor::lang::ColorChannel> {
-// 	constexpr auto parse(fmt::format_parse_context& ctx) {
-// 		return ctx.begin();
-// 	}
-// 	auto format(const sculptor::lang::ColorChannel& colorChannel, fmt::format_context& ctx) const {
-// 		fmt::format_to(ctx.out(), "Color Channel: {}", colorChannel.value);
-// 		return ctx.out();
-// 	}
-// };
-
-// template <>
-// struct fmt::formatter<sculptor::lang::Color> {
-// 	constexpr auto parse(fmt::format_parse_context& ctx) {
-// 		return ctx.begin();
-// 	}
-// 	auto format(const sculptor::lang::Color& color, fmt::format_context& ctx) const {
-// 		fmt::format_to(ctx.out(), "Color [r: {}, g: {}, b: {}]", color.r, color.g, color.b);
-// 		return ctx.out();
-// 	}
-// };
-
-// template <>
-// struct fmt::formatter<sculptor::lang::Hsv> {
-// 	constexpr auto parse(fmt::format_parse_context& ctx) {
-// 		return ctx.begin();
-// 	}
-// 	auto format(const sculptor::lang::Hsv& hsv, fmt::format_context& ctx) const {
-// 		fmt::format_to(ctx.out(), "Hsv [hue: {}, saturation: {}, value: {}, absoluteSaturation: {}, absoluteValue: {}]", hsv.h, hsv.s, hsv.v, hsv.absS, hsv.absV);
-// 		return ctx.out();
-// 	}
-// };
 
 template <>
 struct fmt::formatter<sculptor::lang::Value> {
@@ -249,6 +176,6 @@ struct fmt::formatter<sculptor::lang::Value> {
 		return ctx.begin();
 	}
 	auto format(const sculptor::lang::Value& value, fmt::format_context& ctx) const {
-		return std::visit([&](const auto& v) { return fmt::format_to(ctx.out(), "{}", valueAsString(v)); }, value);
+		return std::visit([&](const auto& v) { return fmt::format_to(ctx.out(), "{}", sculptor::lang::valueAsString(v)); }, value);
 	}
 };

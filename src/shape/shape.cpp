@@ -55,7 +55,8 @@ namespace sculptor {
         pathEditedListener = PathEditedEvent(pathEditor).listen([this]() { onPathEdited(); });
         touchEndedListener = TouchEndedEvent().listen([this](CCTouch* touch) { onTouchEnded(); });
        
-        onPathEdited();
+        
+        relink();
 
         return true;
     }    

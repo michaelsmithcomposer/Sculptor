@@ -67,6 +67,7 @@ namespace sculptor::lang {
                 [](Line _)          { return typeName<Line>(); },
                 [](Triangle _)      { return typeName<Triangle>(); },                
                 [](Box _)           { return typeName<Box>(); },
+                [](PathData _)      { return typeName<PathData>(); },
                 [](Transform _)     { return typeName<Transform>(); },
                 [](ObjectId _)      { return typeName<ObjectId>(); },
                 [](ColorChannel _)  { return typeName<ColorChannel>(); },
@@ -105,6 +106,7 @@ namespace sculptor::lang {
                 [](Line v)          { return fmt::format("Line(Point({}, {}), Point({}, {}))", v.a.x, v.a.y, v.b.x, v.b.y); },
                 [](Triangle v)      { return fmt::format("Triangle(Point({}, {}), Point({}, {}), Point({}, {}))", v.a.x, v.a.y, v.b.x, v.b.y, v.c.x, v.c.y); },                
                 [](Box v)           { return fmt::format("Box(Point({}, {}), Point({}, {}), {})", v.a.x, v.a.y, v.b.x, v.b.y, v.width); },
+                [](PathData v)      { return string("PathData"); },
                 [](Transform v)     { return fmt::format("Transform(Point({}, {}), Point({}, {}), Point({}, {}), {}, {})", v.position.x, v.position.y, v.rotation.x, v.rotation.y, v.scale.x, v.scale.y, v.flipX, v.flipY); },
                 [](ObjectId v)      { return fmt::format("ObjectId({})", v.value); },
                 [](ColorChannel v)  { return fmt::format("ColorChannel({})", v.value); },
@@ -151,125 +153,7 @@ namespace sculptor::lang {
             a,
             b
         ); 
-    }
-
-    Result<Value> getValueField(const Value& value, const string& name) {
-        return std::visit(
-            overloaded {
-                [&](Point value) -> Result<Value> {
-                    if (name == "x") return Ok(static_cast<float>(value.x));
-                    if (name == "y") return Ok(static_cast<float>(value.y));
-                    return Err("");                    
-                },
-                [&](Line value) -> Result<Value> {
-                    if (name == "a") return Ok(value.a);
-                    if (name == "b") return Ok(value.b);
-                    return Err(""); 
-                },
-                [&](Triangle value) -> Result<Value> {
-                    if (name == "a") return Ok(value.a);
-                    if (name == "b") return Ok(value.b);
-                    if (name == "c") return Ok(value.c);
-                    return Err(""); 
-                },
-                [&](Box value) -> Result<Value> {
-                    if (name == "a") return Ok(value.a);
-                    if (name == "b") return Ok(value.b);
-                    if (name == "width") return Ok(value.width);					
-                    return Err(""); 
-                },
-                [&](Transform value) -> Result<Value> {
-                    if (name == "position") return Ok(value.position);
-                    if (name == "rotation") return Ok(value.rotation);
-                    if (name == "scale") return Ok(value.scale); 
-                    if (name == "flipX") return Ok(value.flipX);
-                    if (name == "flipY") return Ok(value.flipY);
-                    return Err(""); 
-                },
-                [&](Color value) -> Result<Value> {
-                    if (name == "r") return Ok(value.r);
-                    if (name == "g") return Ok(value.g);
-                    if (name == "b") return Ok(value.b);                    
-                    return Err(""); 
-                },
-                [&](Hsv value) -> Result<Value> {
-                    if (name == "h") return Ok(value.h);
-                    if (name == "s") return Ok(value.s);
-                    if (name == "v") return Ok(value.v); 
-                    if (name == "absS") return Ok(value.absS);
-                    if (name == "absV") return Ok(value.absV);
-                    return Err(""); 
-                },
-                [&](auto) -> Result<Value> {
-                    return Err(""); 
-                }
-            },
-            value
-        );
-    }
-
-    Result<> setValueField(Value& value, const string& name, const Value& fieldValue) {
-        return std::visit(
-            overloaded {
-                [&](Point& value) -> Result<> {
-                    if (name == "x") { GEODE_UNWRAP_INTO(value.x, as<float>(fieldValue)); return Ok(); };
-                    if (name == "y") { GEODE_UNWRAP_INTO(value.y, as<float>(fieldValue)); return Ok(); };  
-                    return Err("");                                     
-                },
-                [&](Line& value) -> Result<> {
-                    if (name == "a") { GEODE_UNWRAP_INTO(value.a, as<Point>(fieldValue)); return Ok(); };
-                    if (name == "b") { GEODE_UNWRAP_INTO(value.b, as<Point>(fieldValue)); return Ok(); };  
-                    return Err("");   
-                },
-                [&](Triangle& value) -> Result<> {
-                    if (name == "a") { GEODE_UNWRAP_INTO(value.a, as<Point>(fieldValue)); return Ok(); };
-                    if (name == "b") { GEODE_UNWRAP_INTO(value.b, as<Point>(fieldValue)); return Ok(); };  
-                    if (name == "c") { GEODE_UNWRAP_INTO(value.c, as<Point>(fieldValue)); return Ok(); };  
-                    return Err("");   
-                },
-                [&](Box& value) -> Result<> {
-                    if (name == "a") { GEODE_UNWRAP_INTO(value.a, as<Point>(fieldValue)); return Ok(); };
-                    if (name == "b") { GEODE_UNWRAP_INTO(value.b, as<Point>(fieldValue)); return Ok(); };  
-                    if (name == "width") { GEODE_UNWRAP_INTO(value.width, as<float>(fieldValue)); return Ok(); };  
-                    return Err(""); 
-                },
-                [&](Transform& value) -> Result<> {
-                    if (name == "position") { GEODE_UNWRAP_INTO(value.position, as<Point>(fieldValue)); return Ok(); };
-                    if (name == "rotation") { GEODE_UNWRAP_INTO(value.rotation, as<Point>(fieldValue)); return Ok(); };  
-                    if (name == "scale") { GEODE_UNWRAP_INTO(value.scale, as<Point>(fieldValue)); return Ok(); };  
-                    if (name == "flipX") { GEODE_UNWRAP_INTO(value.flipX, as<bool>(fieldValue)); return Ok(); };  
-                    if (name == "flipY") { GEODE_UNWRAP_INTO(value.flipY, as<bool>(fieldValue)); return Ok(); };  
-                    return Err(""); 
-                },
-                [&](Color& value) -> Result<> {
-                    if (name == "r") { GEODE_UNWRAP_INTO(value.r, as<float>(fieldValue)); return Ok(); };
-                    if (name == "g") { GEODE_UNWRAP_INTO(value.g, as<float>(fieldValue)); return Ok(); };  
-                    if (name == "b") { GEODE_UNWRAP_INTO(value.b, as<float>(fieldValue)); return Ok(); };  
-                    return Err("");  
-                },
-                [&](Hsv& value) -> Result<> {
-                    if (name == "h") { GEODE_UNWRAP_INTO(value.h, as<float>(fieldValue)); return Ok(); };
-                    if (name == "s") { GEODE_UNWRAP_INTO(value.s, as<float>(fieldValue)); return Ok(); };  
-                    if (name == "v") { GEODE_UNWRAP_INTO(value.v, as<float>(fieldValue)); return Ok(); };  
-                    if (name == "absS") { GEODE_UNWRAP_INTO(value.absS, as<bool>(fieldValue)); return Ok(); };  
-                    if (name == "absV") { GEODE_UNWRAP_INTO(value.absV, as<bool>(fieldValue)); return Ok(); };  
-                    return Err(""); 
-                },
-                [&](auto) -> Result<> {
-                    return Err(""); 
-                }
-            },
-            value
-        );
-    }  
-
-    Result<> setValueFields(Value& value, const std::span<Identifier>& fields, const Value& fieldValue) {
-        auto field = fields.front();
-        if (fields.size() == 1) return setValueField(value, field.name, fieldValue);      
-        GEODE_UNWRAP_INTO(Value inner, getValueField(value, field.name));
-        GEODE_UNWRAP(setValueFields(inner, fields.subspan(1), fieldValue));            
-        return setValueField(value, field.name, inner);            
-    } 
+    }    
     
 
 }

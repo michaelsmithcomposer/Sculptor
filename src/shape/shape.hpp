@@ -2,7 +2,7 @@
 #include "lib/utilities.hpp"
 #include "lib/ui.hpp"
 #include "material/materialInstance.hpp"
-#include "pathEditor/pathData.hpp"
+#include "lib/pathData.hpp"
 
 namespace sculptor {
 
