@@ -3,7 +3,7 @@
 
 namespace sculptor {
 
-    PathData::PathData (bool open, const Paths& paths, const ClosedPath& spanningPath, PathEffects effects) {                      
+    PathData::PathData (bool open, const Paths& paths, const ClosedPath& spanningPath) {                      
         PathsD unionResult;
         PathsD spanningPathsD = { spanningPath.toPathD() };
         if (!open) {				
@@ -46,10 +46,10 @@ namespace sculptor {
             this->triangles.push_back(ClosedPath(triangle));
         }            
     }
-    PathData PathData::create(PathEditor* editor, PathEffects effects) {
-        return PathData(editor->open, editor->paths, editor->spanningPath, effects);
+    PathData PathData::create(PathEditor* editor) {
+        return PathData(editor->open, editor->paths, editor->spanningPath);
     }
-    PathData PathData::createDefault(PathEffects effects) {
+    PathData PathData::createDefault() {
         Paths paths = {
             Path({ccp(30, 0), ccp(43, 0), ccp(48.2533, 0.832), ccp(52.9923, 3.2467), ccp(56.7533, 7.0077), ccp(59.168, 11.7467), ccp(60, 17), ccp(60, 30)}),
             Path({ccp(60, 30), ccp(60, 43), ccp(59.168, 48.2533), ccp(56.7533, 52.9923), ccp(52.9923, 56.7533), ccp(48.2533, 59.168), ccp(43, 60), ccp(30, 60)}),
@@ -62,6 +62,6 @@ namespace sculptor {
             ccp(17, 60), ccp(11.7467, 59.168), ccp(7.0077, 56.7533), ccp(3.2467, 52.9923), ccp(0.832, 48.2533), ccp(0, 43), 
             ccp(0, 30), ccp(0, 17), ccp(0.832, 11.7467), ccp(3.2467, 7.0077), ccp(7.0077, 3.2467), ccp(11.7467, 0.832), ccp(17, 0)
         });
-        return PathData(false, paths, spanningPath, effects);
+        return PathData(false, paths, spanningPath);
     }
 }

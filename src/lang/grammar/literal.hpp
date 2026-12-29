@@ -28,22 +28,4 @@ namespace sculptor::lang {
 		);
 	};
 
-    struct expression;
-
-	struct list_literal {
-		static constexpr auto rule = [] {
-			return dsl::peek(dsl::lit_c<'['>) >> dsl::square_bracketed(dsl::list(dsl::recurse<expression>, dsl::sep(dsl::comma)));
-		}();
-		static constexpr auto value = lexy::as_list<std::vector<MaybeValue>> >> lexy::callback<MaybeValue>(
-			[](vector<MaybeValue> maybeValues) -> MaybeValue {
-				List list;
-				for (const auto& maybeValue : maybeValues) {
-					GEODE_UNWRAP_INTO(Value value, maybeValue);
-					list.elements.push_back(value);
-				}
-				return Ok(list);
-			}
-		);
-	};
-
 }

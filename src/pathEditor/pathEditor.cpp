@@ -5,13 +5,13 @@
 
 namespace sculptor {
 
-    PathEditor* PathEditor::createDefault(bool open) {
+    PathEditor* PathEditor::createDefault(bool open, CCPoint position) {
         auto editor = PathEditor::create(open);
 
-        PathNode* a = editor->addNode(Type::Vertex, {-30, -30}, false);
-        PathNode* b = editor->addNode(Type::Vertex, {30, -30}, false);
-        PathNode* c = editor->addNode(Type::Vertex, {30, 30}, false);
-        PathNode* d = editor->addNode(Type::Vertex, {-30, 30}, false);
+        PathNode* a = editor->addNode(Type::Vertex, position + CCPoint{-30, -30}, false);
+        PathNode* b = editor->addNode(Type::Vertex, position + CCPoint{30, -30}, false);
+        PathNode* c = editor->addNode(Type::Vertex, position + CCPoint{30, 30}, false);
+        PathNode* d = editor->addNode(Type::Vertex, position + CCPoint{-30, 30}, false);
 
         editor->root = a;
 
@@ -37,6 +37,7 @@ namespace sculptor {
         setActive(!active);
     }
     void PathEditor::transformPath(CCAffineTransform transform) {
+        log::info("transformPath - a:{}, b:{}, c:{}, d:{}, tx:{}, ty:{}", transform.a, transform.b, transform.c, transform.d, transform.tx, transform.ty);
         for (auto& node : nodes) {
 			node->setPosition(CCPointApplyAffineTransform(node->getPosition(), transform));
             CCAffineTransform splineTransform = transform;
@@ -49,9 +50,21 @@ namespace sculptor {
 		}
 		onEdit();
     }   
+    void PathEditor::setQuality(float quality) {
+        this->quality = quality;
+        onEdit();
+    }
 
     CCRect PathEditor::bounds() {        
-        return spanningPath.bounds();
+        Path path;
+        for (const auto& node : nodes) {
+            path.points.push_back(node->getPosition());
+            if (node->spline) {
+                path.points.push_back(convertToNodeSpace(node->splineNode->convertToWorldSpace(node->inSplineHandle->getPosition())));
+                path.points.push_back(convertToNodeSpace(node->splineNode->convertToWorldSpace(node->outSplineHandle->getPosition()))); 
+            }            
+        }
+        return path.bounds();
     }
 
     bool PathEditor::init(bool open) {
@@ -71,10 +84,8 @@ namespace sculptor {
     void PathEditor::onEdit() {
         drawNode->clear();
         paths.clear();
-        spanningPath.points.clear();      
-        
-        float scale = inverseEditorScale();
-        
+        spanningPath.points.clear();              
+        float scale = inverseEditorScale();        
         for (const auto& segment : segments()) {
             Path path = approximateSegment(segment);
             paths.push_back(path);
@@ -87,8 +98,7 @@ namespace sculptor {
                 drawPath(drawNode, path, 0.25 * scale, { 1, 1, 1, 1 });
             }                           
         }
-        approximateSpanningPath(spanningPath);
-         
+        approximateSpanningPath(spanningPath);         
         for (const auto& node : nodes) {            
             if (active && node->type == Type::Vertex && node->spline) {      
                 CCPoint in = convertToNodeSpace(node->splineNode->convertToWorldSpace(node->inSplineHandle->getPosition()));
@@ -96,8 +106,6 @@ namespace sculptor {
                 drawDashedPath(drawNode, Path({in, out}), 4 * scale, 0.35, 0.25 * scale, { 1, 1, 1, 1 });
             }
         }
-       
-
         PathEditedEvent(this).send();
     }
 
@@ -304,6 +312,12 @@ namespace sculptor {
             node->swapType();
         }
     }
+    int PathEditor::nodeId(PathNode* node) {
+        for (int i = 0; i < nodes.size(); i++) {
+            if (node == nodes[i]) return i;
+        }
+        return -1;
+    }
 
     vector<vector<PathNode*>> PathEditor::segments() {
         vector<vector<PathNode*>> result;
@@ -349,6 +363,61 @@ namespace sculptor {
                 for (int i = 0; i < approx.points.size() - 1; i++) result.points.push_back(approx.points[i]);
             } while (node != origin);
         }        
+    }
+
+    matjson::Value PathEditor::toJson() {
+        log::info("----------------------");
+        for (const auto& n : nodes) {
+            log::info("{}", n->getPosition());
+        }
+        vector<matjson::Value> nodeValues;       
+        for (const auto& node : nodes) {
+            auto value = matjson::makeObject({
+                {"position", node->getPosition()}, 
+                {"parent", nodeId(node->parent)}, 
+                {"vertex", node->type == Type::Vertex}, 
+                {"spline", node->spline},               
+            });
+            if (node->spline) {
+                value.set("inSplinePosition", node->inSplineHandle->getPosition());
+                value.set("outSplinePosition", node->outSplineHandle->getPosition());
+            }           
+            nodeValues.push_back(value);           
+        }
+        return matjson::makeObject({{"open", open}, {"nodes", nodeValues}});
+    }
+    Result<PathEditor*> PathEditor::fromJson(const matjson::Value& value) {
+        GEODE_UNWRAP_INTO(bool open, value["open"].as<bool>());   
+        auto editor = PathEditor::create(open);
+        vector<int> parents;        
+        for (const auto& node : value["nodes"]) {            
+            GEODE_UNWRAP_INTO(CCPoint position, node["position"].as<CCPoint>());
+            GEODE_UNWRAP_INTO(int parent, node["parent"].as<int>());      
+            GEODE_UNWRAP_INTO(bool vertex, node["vertex"].as<bool>());
+            GEODE_UNWRAP_INTO(bool spline, node["spline"].as<bool>());      
+            PathNode* n = editor->addNode(vertex ? Type::Vertex : Type::Control, position, false);   
+            n->setSpline(spline);    
+            if (spline) {
+                GEODE_UNWRAP_INTO(CCPoint inSplinePosition, node["inSplinePosition"].as<CCPoint>());
+                GEODE_UNWRAP_INTO(CCPoint outSplinePosition, node["outSplinePosition"].as<CCPoint>());
+                n->inSplineHandle->setPosition(inSplinePosition);
+                n->outSplineHandle->setPosition(outSplinePosition);
+            }          
+            parents.push_back(parent);          
+        }   
+        int root = 0;   
+        for (int i = 0; i < parents.size(); i++) {
+            int parent = parents[i];
+            if (parent >= 0) {
+                editor->nodes[parent]->connectChild(editor->nodes[i]);
+            } else {
+                root = i;
+            }
+        }
+        editor->root = editor->nodes[root];
+        editor->setActive(false);   
+           
+        return Ok(editor);
     }
    
 

@@ -10,27 +10,36 @@ namespace sculptor {
         if (!Popup::init(size)) return false;
 
         this->callback = callback;
-        m_bgSprite->setVisible(false);
+        m_bgSprite->setVisible(false);       
 
-        auto bg = BlurBase::create(size);
+        auto bg = Base::create(size, Colors::dark);
         m_mainLayer->addChildAtPosition(bg, Anchor::Center);
-        bg->setLayout(SimpleColumnLayout::create());
+        bg->contentNode->setLayout(SimpleColumnLayout::create());
 
-        bg->addChild(roundedRectWithLabel({size.width, labelHeight}, "Add Material"));
-        auto scroll = MaterialScroll::create({size.width, size.height - labelHeight}, rowHeight);
+        bg->contentNode->addChild(roundedRectWithLabel({size.width, labelHeight}, "Add Material"));
+        auto scroll = MaterialScroll::create({size.width, size.height / 2 - labelHeight}, rowHeight);
         scroll->setContent(
             manager()->getMaterials(), 
-            [&](Material* material) {
-                callback(material);
+            [this](Material* material) {
+                this->callback(material);
                 onClose(nullptr);
-            }, 
-            [&]() {
-                //TODO
-            }
+            }                        
         );
-        bg->addChild(scroll);
+        bg->contentNode->addChild(scroll);
 
-        bg->updateLayout();
+        bg->contentNode->addChild(roundedRectWithLabel({size.width, labelHeight}, "Add from Template"));
+        auto templateScroll = MaterialScroll::create({size.width, size.height / 2 - labelHeight}, rowHeight);
+        templateScroll->setContent(
+            manager()->getMaterialTemplates(), 
+            [this](Material* material) {
+                Material* copy = manager()->copyMaterial(material);
+                this->callback(copy);
+                onClose(nullptr);
+            }                        
+        );
+        bg->contentNode->addChild(templateScroll);
+
+        bg->contentNode->updateLayout();
 
         return true;
     }

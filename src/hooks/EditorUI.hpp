@@ -1,8 +1,6 @@
 #pragma once
-#include <Geode/Geode.hpp>
-#include "../manager.hpp"
-
-using namespace geode::prelude;
+#include"lib/utilities.hpp"
+#include "manager.hpp"
 
 #include <Geode/modify/EditorUI.hpp>
 struct myEditorUI : Modify<myEditorUI, EditorUI> {

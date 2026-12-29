@@ -185,6 +185,15 @@ namespace sculptor {
 		return base;
 	}
 
+	inline CCNode* sizedLabel(CCSize size, string text, MainAxisAlignment alignment = MainAxisAlignment::Center, ZStringView font = "chatFont.fnt", ccColor4F color = Colors::white) {
+		CCNode* node = CCNode::create();
+		node->setContentSize(size);   
+		node->setLayout(SimpleRowLayout::create()->setMainAxisAlignment(MainAxisAlignment::Center)->setCrossAxisScaling(AxisScaling::Scale)->setMinRelativeScale(nullopt)->setPadding(Padding::horizontal(3)));     
+		auto label = Label::create(text, font);
+		node->addChild(label);
+		node->updateLayout();
+		return node;
+	}
 	
 
 	inline CCMenu* createMenuWithButton(CCSize size, CCNode* sprite, geode::Function<void (CCMenuItemSpriteExtra *)> callback) {

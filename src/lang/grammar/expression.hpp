@@ -1,8 +1,9 @@
 #pragma once
 #include "lang/types.hpp"
 #include "lang/grammar/literal.hpp"
+#include "lang/grammar/list.hpp"
 #include "lang/grammar/functionCall.hpp"
-#include "lang/grammar/access.hpp"
+#include "lang/grammar/variable.hpp"
 #include "lang/grammar/field.hpp"
 #include "lang/runtime/runtime.hpp"
 
@@ -34,11 +35,11 @@ namespace sculptor::lang {
 				dsl::p<float_literal>
 				| dsl::p<bool_literal>
 				| dsl::p<list_literal>
-				| dsl::p<function_call>
-				| dsl::p<variable_access>
+				| dsl::p<function_call>				
+				| dsl::p<variable_access> 
 				| dsl::parenthesized(dsl::recurse<expression>);
 
-			return base + dsl::opt(dsl::p<field_list>);
+			return base + dsl::opt(dsl::p<index_list>) + dsl::opt(dsl::p<field_list>);
 		}();
 
 		struct unary : dsl::prefix_op {
@@ -74,27 +75,30 @@ namespace sculptor::lang {
 		using operation = disjunction;
 
 		static constexpr auto value = lexy::callback_with_state<MaybeValue>(
-			[](Runtime& runtime, MaybeValue value)                                                                  -> MaybeValue { return value; },
-			[](Runtime& runtime, MaybeValue value, lexy::nullopt)                                                   -> MaybeValue { return value; },
-			[](Runtime& runtime, MaybeValue value, vector<Field> fields)                                            -> MaybeValue { return runtime.accessFieldList(value, fields); },
+			[](Runtime& runtime, MaybeValue value)                                                                  -> MaybeValue { return value; },				
 
-			[](Runtime& runtime, lexy::op<op_negate>,                            const char* end, MaybeValue value) -> MaybeValue { return runtime.tryFunctionCall("negate",            {{ "value", value, end - 1, end }}); },
-			[](Runtime& runtime, lexy::op<op_not>,                               const char* end, MaybeValue value) -> MaybeValue { return runtime.tryFunctionCall("not",               {{ "value", value, end - 1, end }}); },
+			[](Runtime& runtime, lexy::op<op_negate>,                            const char* end, MaybeValue value) -> MaybeValue { return runtime.doFunctionCall("negate",            {{ "value", value, end - 1, end }}); },
+			[](Runtime& runtime, lexy::op<op_not>,                               const char* end, MaybeValue value) -> MaybeValue { return runtime.doFunctionCall("not",               {{ "value", value, end - 1, end }}); },
             
-			[](Runtime& runtime, MaybeValue lhs, lexy::op<op_plus>,              const char* end, MaybeValue rhs)   -> MaybeValue { return runtime.tryFunctionCall("add",               {{ "lhs", lhs, end - 1, end }, { "rhs", rhs, end - 1, end }}); },
-			[](Runtime& runtime, MaybeValue lhs, lexy::op<op_minus>,             const char* end, MaybeValue rhs)   -> MaybeValue { return runtime.tryFunctionCall("subtract",          {{ "lhs", lhs, end - 1, end }, { "rhs", rhs, end - 1, end }}); },
-			[](Runtime& runtime, MaybeValue lhs, lexy::op<op_multiply>,          const char* end, MaybeValue rhs)   -> MaybeValue { return runtime.tryFunctionCall("multiply",          {{ "lhs", lhs, end - 1, end }, { "rhs", rhs, end - 1, end }}); },
-			[](Runtime& runtime, MaybeValue lhs, lexy::op<op_divide>,            const char* end, MaybeValue rhs)   -> MaybeValue { return runtime.tryFunctionCall("divide",            {{ "lhs", lhs, end - 1, end }, { "rhs", rhs, end - 1, end }}); },
-            [](Runtime& runtime, MaybeValue lhs, lexy::op<op_modulo>,            const char* end, MaybeValue rhs)   -> MaybeValue { return runtime.tryFunctionCall("modulo",            {{ "lhs", lhs, end - 1, end }, { "rhs", rhs, end - 1, end }}); },
-            [](Runtime& runtime, MaybeValue lhs, lexy::op<op_power>,             const char* end, MaybeValue rhs)   -> MaybeValue { return runtime.tryFunctionCall("pow",               {{ "lhs", lhs, end - 1, end }, { "rhs", rhs, end - 1, end }}); },
-			[](Runtime& runtime, MaybeValue lhs, lexy::op<op_equals>,            const char* end, MaybeValue rhs)   -> MaybeValue { return runtime.tryFunctionCall("equals",            {{ "lhs", lhs, end - 2, end }, { "rhs", rhs, end - 2, end }}); },
-			[](Runtime& runtime, MaybeValue lhs, lexy::op<op_not_equals>,        const char* end, MaybeValue rhs)   -> MaybeValue { return runtime.tryFunctionCall("not_equals",        {{ "lhs", lhs, end - 2, end }, { "rhs", rhs, end - 2, end }}); },
-			[](Runtime& runtime, MaybeValue lhs, lexy::op<op_less>,              const char* end, MaybeValue rhs)   -> MaybeValue { return runtime.tryFunctionCall("less",              {{ "lhs", lhs, end - 1, end }, { "rhs", rhs, end - 1, end }}); },
-			[](Runtime& runtime, MaybeValue lhs, lexy::op<op_less_inclusive>,    const char* end, MaybeValue rhs)   -> MaybeValue { return runtime.tryFunctionCall("less_inclusive",    {{ "lhs", lhs, end - 2, end }, { "rhs", rhs, end - 2, end }}); },
-			[](Runtime& runtime, MaybeValue lhs, lexy::op<op_greater>,           const char* end, MaybeValue rhs)   -> MaybeValue { return runtime.tryFunctionCall("greater",           {{ "lhs", lhs, end - 1, end }, { "rhs", rhs, end - 1, end }}); },
-			[](Runtime& runtime, MaybeValue lhs, lexy::op<op_greater_inclusive>, const char* end, MaybeValue rhs)   -> MaybeValue { return runtime.tryFunctionCall("greater_inclusive", {{ "lhs", lhs, end - 2, end }, { "rhs", rhs, end - 2, end }}); },
-			[](Runtime& runtime, MaybeValue lhs, lexy::op<op_and>,               const char* end, MaybeValue rhs)   -> MaybeValue { return runtime.tryFunctionCall("and",               {{ "lhs", lhs, end - 2, end }, { "rhs", rhs, end - 2, end }}); },
-			[](Runtime& runtime, MaybeValue lhs, lexy::op<op_or>,                const char* end, MaybeValue rhs)   -> MaybeValue { return runtime.tryFunctionCall("or",                {{ "lhs", lhs, end - 2, end }, { "rhs", rhs, end - 2, end }}); }
+			[](Runtime& runtime, MaybeValue lhs, lexy::op<op_plus>,              const char* end, MaybeValue rhs)   -> MaybeValue { return runtime.doFunctionCall("add",               {{ "lhs", lhs, end - 1, end }, { "rhs", rhs, end - 1, end }}); },
+			[](Runtime& runtime, MaybeValue lhs, lexy::op<op_minus>,             const char* end, MaybeValue rhs)   -> MaybeValue { return runtime.doFunctionCall("subtract",          {{ "lhs", lhs, end - 1, end }, { "rhs", rhs, end - 1, end }}); },
+			[](Runtime& runtime, MaybeValue lhs, lexy::op<op_multiply>,          const char* end, MaybeValue rhs)   -> MaybeValue { return runtime.doFunctionCall("multiply",          {{ "lhs", lhs, end - 1, end }, { "rhs", rhs, end - 1, end }}); },
+			[](Runtime& runtime, MaybeValue lhs, lexy::op<op_divide>,            const char* end, MaybeValue rhs)   -> MaybeValue { return runtime.doFunctionCall("divide",            {{ "lhs", lhs, end - 1, end }, { "rhs", rhs, end - 1, end }}); },
+            [](Runtime& runtime, MaybeValue lhs, lexy::op<op_modulo>,            const char* end, MaybeValue rhs)   -> MaybeValue { return runtime.doFunctionCall("modulo",            {{ "lhs", lhs, end - 1, end }, { "rhs", rhs, end - 1, end }}); },
+            [](Runtime& runtime, MaybeValue lhs, lexy::op<op_power>,             const char* end, MaybeValue rhs)   -> MaybeValue { return runtime.doFunctionCall("pow",               {{ "lhs", lhs, end - 1, end }, { "rhs", rhs, end - 1, end }}); },
+			[](Runtime& runtime, MaybeValue lhs, lexy::op<op_equals>,            const char* end, MaybeValue rhs)   -> MaybeValue { return runtime.doFunctionCall("equals",            {{ "lhs", lhs, end - 2, end }, { "rhs", rhs, end - 2, end }}); },
+			[](Runtime& runtime, MaybeValue lhs, lexy::op<op_not_equals>,        const char* end, MaybeValue rhs)   -> MaybeValue { return runtime.doFunctionCall("not_equals",        {{ "lhs", lhs, end - 2, end }, { "rhs", rhs, end - 2, end }}); },
+			[](Runtime& runtime, MaybeValue lhs, lexy::op<op_less>,              const char* end, MaybeValue rhs)   -> MaybeValue { return runtime.doFunctionCall("less",              {{ "lhs", lhs, end - 1, end }, { "rhs", rhs, end - 1, end }}); },
+			[](Runtime& runtime, MaybeValue lhs, lexy::op<op_less_inclusive>,    const char* end, MaybeValue rhs)   -> MaybeValue { return runtime.doFunctionCall("less_inclusive",    {{ "lhs", lhs, end - 2, end }, { "rhs", rhs, end - 2, end }}); },
+			[](Runtime& runtime, MaybeValue lhs, lexy::op<op_greater>,           const char* end, MaybeValue rhs)   -> MaybeValue { return runtime.doFunctionCall("greater",           {{ "lhs", lhs, end - 1, end }, { "rhs", rhs, end - 1, end }}); },
+			[](Runtime& runtime, MaybeValue lhs, lexy::op<op_greater_inclusive>, const char* end, MaybeValue rhs)   -> MaybeValue { return runtime.doFunctionCall("greater_inclusive", {{ "lhs", lhs, end - 2, end }, { "rhs", rhs, end - 2, end }}); },
+			[](Runtime& runtime, MaybeValue lhs, lexy::op<op_and>,               const char* end, MaybeValue rhs)   -> MaybeValue { return runtime.doFunctionCall("and",               {{ "lhs", lhs, end - 2, end }, { "rhs", rhs, end - 2, end }}); },
+			[](Runtime& runtime, MaybeValue lhs, lexy::op<op_or>,                const char* end, MaybeValue rhs)   -> MaybeValue { return runtime.doFunctionCall("or",                {{ "lhs", lhs, end - 2, end }, { "rhs", rhs, end - 2, end }}); },
+
+			[](Runtime& runtime, MaybeValue value, lexy::nullopt, lexy::nullopt)                                    -> MaybeValue { return value; },
+			[](Runtime& runtime, MaybeValue value, vector<Index> indices, lexy::nullopt)                            -> MaybeValue { GEODE_UNWRAP_INTO(Value v, value); return runtime.doListIndex(v, indices); },
+			[](Runtime& runtime, MaybeValue value, lexy::nullopt, vector<Identifier> fields)                        -> MaybeValue { GEODE_UNWRAP_INTO(Value v, value); return runtime.doFieldAccess(v, fields); },
+			[](Runtime& runtime, MaybeValue value, vector<Index> indices, vector<Identifier> fields)                -> MaybeValue { GEODE_UNWRAP_INTO(Value v, value); return runtime.doFieldAccess(runtime.doListIndex(v, indices).unwrap(), fields);}
 		);
 	};
 

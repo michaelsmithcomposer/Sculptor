@@ -21,19 +21,24 @@ namespace sculptor {
 			delete n;
 			return nullptr;
         }
-        static Shape* createDefault(bool open);    
+        static Shape* createDefault(bool open, CCPoint position);    
         
-        vector<Material*> getMaterials();
-        void addMaterial(Material* material);       
+        vector<MaterialInstance*> getMaterials();
+        void addMaterial(Material* material);     
+        void removeMaterial(MaterialInstance* material);  
         void onMaterialEdited(Material* material);
 
-        PathData pathData(PathEffects effects);
+        PathData pathData();
+
+        GameObject* getAnchorObject();        
+        void addObjectsToGroup(int id);
+        
 
         void rebuild();
         void relink();
 
-        
-        
+        matjson::Value toJson();
+        static Result<Shape*> fromJson(const matjson::Value& value);        
 
         friend class ShapeUI;
 
@@ -43,7 +48,8 @@ namespace sculptor {
         void update(float dt) override;
 
         void onSelect();
-        void onDeselect();
+        void onDeselect();     
+        void onAnchorRemoved();   
         void onPathEdited();
         
         void onTouchEnded();
@@ -52,21 +58,27 @@ namespace sculptor {
 		void updateAnchorWarp();
 		CCAffineTransform anchorTransform();
 		void updateLastAnchorTransform() { lastAnchorTransform = anchorTransform(); }
+        
 
         ShapeUI* ui = nullptr;
         PathEditor* pathEditor;     
         vector<unique_ptr<MaterialInstance>> materialInstances;
 		
 		Ref<GameObject> anchorObject;
-		CCAffineTransform lastAnchorTransform = CCAffineTransformMakeIdentity();	         
+		CCAffineTransform lastAnchorTransform = CCAffineTransformMakeIdentity();	        
 
+      
         bool selected = false;
-        bool lastSelected = false;	
+        bool lastSelected = false;        	
         CCRect bounds;
+
+        
 
         ListenerHandle pathEditedListener;
         ListenerHandle touchEndedListener;
-
+       
     };
+
+
 
 }

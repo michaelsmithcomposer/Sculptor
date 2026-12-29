@@ -8,6 +8,7 @@ namespace sculptor {
         setWrap(false);
         setFontScale(1);   
         setCaretWidth(0.5);
+        getBGSprite()->setOpacity(0);
 
         setCallback([this, callback](auto) { 
             char c = lastCharacter();

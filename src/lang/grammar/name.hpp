@@ -8,8 +8,8 @@ namespace sculptor::lang {
         static constexpr auto whitespace = dsl::ascii::space;
         static constexpr auto rule = dsl::whitespace(dsl::ascii::space) + dsl::opt(LEXY_LIT("#name") >> dsl::p<identifier>);    
         static constexpr auto value = lexy::callback<string>(
-            [](std::string name)   { return name; },
-            [](lexy::nullopt)      { return "Unnamed Material"; }
+            [](Identifier id) { return id.name; },
+            [](lexy::nullopt) { return "Unnamed Material"; }
         );            
     };
 

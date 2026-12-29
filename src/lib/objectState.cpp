@@ -115,10 +115,10 @@ namespace sculptor {
 		objectLayer->setPosition(position - offset);				
 		layer->m_drawGridLayer->setVisible(false);			
 
-		auto texture = CCRenderTexture::create(bounds.size.width, bounds.size.height);   
-		texture->beginWithClear(0, 0, 0, 0); 
+		auto renderTexture = CCRenderTexture::create(bounds.size.width, bounds.size.height);   
+		renderTexture->beginWithClear(0, 0, 0, 0); 
 		objectLayer->visit();        
-        texture->end();
+        renderTexture->end();
 		
 		objectLayer->setPosition(position);
 		objectLayer->setScale(scale);
@@ -132,7 +132,7 @@ namespace sculptor {
 			layer->removeObject(o, true);
 		}
 		
-        return texture->getSprite();
+        return trimRenderTexture(renderTexture);
 	}
 
 }

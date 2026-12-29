@@ -25,9 +25,9 @@ namespace sculptor {
 
         std::function<void(Material*)> callback;
 
-        static constexpr CCSize size = {150, 150};
-        static constexpr float labelHeight = 18;
-        static constexpr float rowHeight = 32;
+        static constexpr CCSize size = {100, 150};
+        static constexpr float labelHeight = 15;
+        static constexpr float rowHeight = 20;
 
     };
 

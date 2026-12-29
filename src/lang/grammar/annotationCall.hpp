@@ -2,7 +2,7 @@
 #include "lang/types.hpp"
 #include "lang/argument.hpp"
 #include "lang/grammar/functionCall.hpp"
-#include "lang/runtime/metaDirectives.hpp"
+#include "lang/runtime/annotations.hpp"
 
 namespace sculptor::lang {
 
@@ -11,7 +11,7 @@ namespace sculptor::lang {
 		static constexpr auto value = lexy::as_list<RawArguments>;
 	};
 
-    struct meta_directive_call {
+    struct annotation_call {
         static constexpr auto rule = [] {
 			return dsl::peek(dsl::lit_c<'#'>) >> (
                 dsl::position 
@@ -23,13 +23,13 @@ namespace sculptor::lang {
             );
 		}();
         static constexpr auto value = lexy::callback_with_state<MaybeValue>(
-            [](Runtime& runtime, const char* start, string name, vector<string> maybeIdArguments, RawArguments maybeArguments, const char* end) -> MaybeValue {
-                if (!metaDirectives.contains(name)) return runtime.error(fmt::format("unknown directive: {}", name), start, end);
-                MetaDirective directive = metaDirectives.at(name);               
-                if (GEODE_UNWRAP_EITHER(idArguments, idArgumentsError, resolveIdArguments(name, maybeIdArguments, directive.idSignature))) {
-                    Signature signature = directive.resolveSignature(idArguments);
-                    if (GEODE_UNWRAP_EITHER(arguments, argumentsError, runtime.resolveArguments(name, maybeArguments, signature))) {
-                        return asMaybeValue(directive.body(runtime, idArguments, arguments));
+            [](Runtime& runtime, const char* start, Identifier id, vector<Identifier> maybeIdArguments, RawArguments maybeArguments, const char* end) -> MaybeValue {                
+                if (!annotations.contains(id.name)) return runtime.error(fmt::format("unknown annotation: {}", id.name), start, end);
+                Annotation annotation = annotations.at(id.name);               
+                if (GEODE_UNWRAP_EITHER(idArguments, idArgumentsError, resolveIdArguments(id.name, maybeIdArguments, annotation.idSignature))) {
+                    Signature signature = annotation.resolveSignature(idArguments);
+                    if (GEODE_UNWRAP_EITHER(arguments, argumentsError, runtime.resolveArguments(id.name, maybeArguments, signature))) {
+                        return asMaybeValue(annotation.body(runtime, idArguments, arguments));
                     } else {
                         return Err(argumentsError);
                     }                     

@@ -26,6 +26,12 @@ namespace sculptor::lang {
             }
             return std::monostate{};
         }      
+        const Argument& getArgument(string name) {
+            for (const auto& argument : arguments) {
+                if (argument.name == name) return argument;
+            }
+            return arguments.front();
+        }
 
         pair<const char*, const char*> position() {
             if (arguments.empty()) return {nullptr, nullptr};
@@ -82,12 +88,12 @@ namespace sculptor::lang {
         return nullopt;
     } 
 
-    inline Result<IdArguments> resolveIdArguments(string name, vector<string> arguments, vector<string> signature) {
+    inline Result<IdArguments> resolveIdArguments(string name, vector<Identifier> arguments, vector<string> signature) {
         int count = arguments.size();
         if (count != signature.size()) return Err("#{}: expected {} arguments, got {}", name, signature.size(), count); 
 		vector<IdArgument> resolved;
 		for (int i = 0; i < count; i++) {
-			resolved.push_back({ signature.at(i), arguments.at(i) });
+			resolved.push_back({ signature.at(i), arguments.at(i).name });
 		}
 		return Ok(resolved);
     }

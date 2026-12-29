@@ -2,6 +2,7 @@
 #include "lib/utilities.hpp"
 #include "lib/ui.hpp"
 #include "material/material.hpp"
+#include "material/materialInstance.hpp"
 #include <alphalaneous.alphas-ui-pack/API.hpp>
 
 namespace sculptor {
@@ -19,32 +20,56 @@ namespace sculptor {
             return nullptr;
         }
 
-        void setContent(vector<Material*> materials, std::function<void(Material*)> callback, std::function<void()> addCallback, Material* selection = nullptr) {
-            CCSize innerSize = {size.width, rowHeight * (materials.size() + 1)};              
+        void setContent(vector<string> names, vector<CCNode*> thumbnails, std::function<void(int)> callback, std::function<void()> addCallback = nullptr, optional<int> selection = nullopt) {
+            int count = names.size();            
+            CCSize innerSize = {size.width, rowHeight * (addCallback ? count + 1 : count)};              
             setInnerContentSize(innerSize);
             menu->setContentSize(innerSize);
             menu->removeAllChildren();
             
-            for (const auto& material : materials) {   
-                auto row = CCNode::create();
+            for (int i = 0; i < count; i++) {   
+                auto row = CCMenu::create();
                 row->setContentSize({size.width, rowHeight});
-                row->setLayout(SimpleRowLayout::create()->setCrossAxisScaling(AxisScaling::Scale)->setMinRelativeScale(nullopt));       
+                row->setLayout(SimpleRowLayout::create()->setMainAxisScaling(AxisScaling::Scale)->setCrossAxisScaling(AxisScaling::Scale)->setMinRelativeScale(nullopt)->setGap(2)->setPadding(Padding::horizontal(2)));       
 
-                Base* base = Base::create({size.width, rowHeight}, Colors::dark)->with(Label::create(material->name().c_str(), "chatFont.fnt"));
-                if (selection && material != selection) base->setOpacity(50); 
-                row->addChild(CCMenuItemExt::createSpriteExtra(base, [&](auto) { callback(material); }));
-
-                auto thumb = material->thumbnail();
-                if (thumb) row->addChild(thumb);
+                auto color = (selection.has_value() && i == *selection) ? Colors::selection : Colors::dark;
+                Base* base = Base::create({size.width, rowHeight}, color)->with(Label::create(names[i].c_str(), "chatFont.fnt"));                
+                row->addChild(CCMenuItemExt::createSpriteExtra(base, [callback, i](auto) { callback(i); }));
+                
+                if (thumbnails[i]) row->addChild(thumbnails[i]);
                 row->updateLayout();    
 
                 menu->addChild(row);                         
             }
-            menu->addChild(CCMenuItemExt::createSpriteExtra(
-                Base::create({rowHeight, rowHeight}, Colors::dark)->with(Label::create("+", "chatFont.fnt")), 
-                [&](auto) { addCallback(); }
-            ));
-            menu->updateLayout();            
+            if (addCallback) {
+                menu->addChild(CCMenuItemExt::createSpriteExtra(
+                    Base::create({rowHeight, rowHeight}, Colors::dark)->with(Label::create("+", "chatFont.fnt")), 
+                    [addCallback](auto) { addCallback(); }
+                ));
+            }            
+            menu->updateLayout();       
+            getContentLayer()->updateLayout();     
+        }
+        void setContent(vector<Material*> materials, std::function<void(Material*)> callback, std::function<void()> addCallback = nullptr) {
+            vector<string> names;
+            vector<CCNode*> thumbnails;
+            for (const auto& material : materials) {
+                names.push_back(material->name());
+                thumbnails.push_back(material->thumbnail());
+            }
+            setContent(names, thumbnails, [callback, materials](int i) { callback(materials[i]); }, addCallback, nullopt);
+        }
+        void setContent(vector<MaterialInstance*> materialInstances, std::function<void(MaterialInstance*)> callback, std::function<void()> addCallback = nullptr, MaterialInstance* selection = nullptr) {
+            vector<string> names;
+            vector<CCNode*> thumbnails;
+            optional<int> selectionIndex = nullopt;
+            for (int i = 0; i < materialInstances.size(); i++) {
+                auto instance = materialInstances[i];
+                names.push_back(instance->material->name());
+                thumbnails.push_back(instance->material->thumbnail());
+                if (selection == instance) selectionIndex = i;
+            }
+            setContent(names, thumbnails, [callback, materialInstances](int i) { callback(materialInstances[i]); }, addCallback, selectionIndex);
         }
 
     private:

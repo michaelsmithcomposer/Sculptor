@@ -6,19 +6,19 @@ namespace sculptor::lang {
 
     struct Runtime;
 
-    struct MetaDirective {    
+    struct Annotation {    
         string name;
         vector<string> idSignature;
         std::function<Signature(IdArguments)> resolveSignature;
         std::function<MaybeErrors(Runtime&, IdArguments, Arguments)> body;
     };
 
-    inline unordered_map<string, MetaDirective> metaDirectives = {};
+    inline unordered_map<string, Annotation> annotations = {};
 
-    inline void registerMetaDirective(MetaDirective directive) {
-        metaDirectives[directive.name] = directive;
+    inline void registerAnnotation(Annotation annotation) {
+        annotations[annotation.name] = annotation;
     }
 
-    void registerMetaDirectives();
+    void registerAnnotations();
     
 }

@@ -23,6 +23,9 @@ namespace sculptor {
     }    
     void PathNode::update(float dt) {
         setScale(inverseEditorScale());
+        splineNode->setScale(1.f / getScale());     
+        if (inSplineHandle) inSplineHandle->setScale(getScale());   
+        if (outSplineHandle) outSplineHandle->setScale(getScale());
     }
 
     void PathNode::onTouchBegan(CCTouch *touch) {

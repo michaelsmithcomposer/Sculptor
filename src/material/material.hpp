@@ -33,11 +33,19 @@ namespace sculptor {
             this->source = std::move(source);
             MaterialEditedEvent(this).send();            
         }
-        lang::ScriptResult evaluate(lang::PathCallback callback) {
-            return lang::Runtime(callback).executeScript(source);
+        void insertSource(size_t i, string str) {
+            this->source.insert(i, str); 
+            MaterialEditedEvent(this).send();    
+        }
+        void replaceSource(size_t i, size_t size, string str) {
+            this->source.replace(i, size, str);
+            MaterialEditedEvent(this).send();   
+        }
+        lang::ScriptResult evaluate(PathData pathData) {
+            return lang::Runtime(pathData).doScript(source);
         }
         CCNode* thumbnail() {            
-            auto maybeResult = lang::Runtime([&](PathEffects effects) { return PathData::createDefault(effects); }).executeScript(source);
+            auto maybeResult = lang::Runtime(PathData::createDefault()).doScript(source);
             if (GEODE_UNWRAP_IF_OK(result, maybeResult)) {
                 return renderObjectStates(result.objects);
             }
@@ -52,20 +60,26 @@ namespace sculptor {
 
     };   
 
-    namespace Materials {
-        static string solid = R"(    
-            #name solid        
-            for tri in triangles() {
-                t = triangle_transform(tri)
-                obj(id: 693, transform: t)
-            }
-        )";
-        static string vertices = R"(         
-            #name vertices  
-            for v in vertices() {                
-                obj(1, transform(v))
-            }
-        )";
+    namespace MaterialTemplates {
+        static string solid = 
+
+R"(#name solid    
+#input id {ObjectId(693)}
+#input color {ColorChannel(1)}
+for tri in triangles() {
+    t = triangle_transform(tri)
+    obj(id, t, color: color)
+})";
+
+        static string vertices = 
+        
+R"(#name vertices  
+#input id {ObjectId(693)}
+#input color {ColorChannel(1)}
+for v in vertices() {                
+    obj(id, Transform(v), color: color)
+})";
+
     }
 
 }

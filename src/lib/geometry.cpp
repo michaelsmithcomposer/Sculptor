@@ -173,7 +173,7 @@ namespace sculptor {
 			return Path(points);
 		}
 		else {
-			int minEdges = 10;
+			int minEdges = 7;
 			int maxEdges = 20;
 			int lengthFactor = 5;
 			int curveFactor = 1;

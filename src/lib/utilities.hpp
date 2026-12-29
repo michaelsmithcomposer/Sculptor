@@ -3,6 +3,7 @@
 #include <Geode/ObjectIDs.hpp>
 #include "objectState.hpp"
 #include "shader.hpp"
+#include "validObjectIds.hpp"
 
 using namespace geode::prelude;
 
@@ -46,6 +47,10 @@ namespace sculptor {
         static ccColor4F errorHighlight = ccc4f(1, 0.722, 0.722, 0.4);       
     }
 
+    inline uint8_t floatToByte(float f) {
+        return static_cast<uint8_t>(clampf(f, 0.f, 1.f) * 255);
+    }
+
     inline CCPoint fromPolar(float radius, float theta) {
         return CCPoint { radius * cos(theta), radius * sin(theta) };
     }
@@ -80,6 +85,10 @@ namespace sculptor {
 		return a + (b - a) * mix;
 	}
 
+    inline bool lerp(bool a, bool b, float mix) {
+        return mix >= 0.5 ? b : a;
+    }
+
 	inline CCPoint lerp(CCPoint a, CCPoint b, float mix) {
 		return ccp(lerp(a.x, b.x, mix), lerp(a.y, b.y, mix));
 	}
@@ -109,6 +118,16 @@ namespace sculptor {
 		return min + std::fmod(std::fmod(value - min, range) + range, range);
 	}
 
+    inline float lerpAngle(float a, float b, float mix) {
+        float d = std::fmod(b - a, 360.f);  
+        if (d > 180.f) {
+            d -= 360.f;
+        } else if (d < -180.f) {
+            d += 360.f;
+        }
+        return a + d * mix;
+    }
+
 	inline bool rectInRect(CCRect a, CCRect b) {
 		return (b.containsPoint(a.origin) && b.containsPoint(a.origin + ccp(a.size.width, a.size.height)));
 	}
@@ -132,6 +151,11 @@ namespace sculptor {
         return isClose(a.x, b.x) && isClose(a.y, b.y);
     }
 
+    inline bool isClose(CCAffineTransform a, CCAffineTransform b) {
+        float e = 0.0001;
+        return isClose(a.a, b.a, e) && isClose(a.b, b.b, e) && isClose(a.c, b.c, e) && isClose(a.d, b.d, e) && isClose(a.tx, b.tx, e) && isClose(a.ty, b.ty, e);
+    }
+
 	inline bool rangeContains(float start, float end, float value) {
 		float min = std::min(start, end);
 		float max = std::max(start, end);
@@ -148,12 +172,64 @@ namespace sculptor {
 		LevelEditorLayer::get()->m_linkedGroupDict->setObject(arr, id);
     }
 
+    inline void removeObjectsById(int id) {
+        std::vector<GameObject*> toRemove;
+        for (const auto& object : CCArrayExt<GameObject*>(LevelEditorLayer::get()->getAllObjects())) {
+            if (object->belongsToGroup(id)) toRemove.push_back(object);
+        }
+        for (auto& object : toRemove) {
+            LevelEditorLayer::get()->removeObject(object, true);
+        }
+    }
+
+    inline vector<int> getObjectGroups(GameObject* object) {        
+        if (!object) return {};        
+        auto groups = object->m_groups;
+        if (!groups) return {};        
+        return vector<int>{groups->begin(), groups->end()};        
+    }
+
     inline float inverseEditorScale() { return 1 / LevelEditorLayer::get()->m_objectLayer->getScale(); }
 
     inline vector<Ref<CreateMenuItem>>& tempCreateMenuItems() {
         static vector<Ref<CreateMenuItem>> v;
         return v;
-    }  
+    } 
+  
+    inline CCSprite* trimRenderTexture(CCRenderTexture* renderTexture) {
+        CCImage* image = renderTexture->newCCImage(false);            
+        auto width = image->getWidth();
+        auto height = image->getHeight();
+        auto data = image->getData();   
+    
+        int x0 = width, y0 = height, x1 = -1, y1 = -1;
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                if (data[(y * width + x) * 4 + 3] > 8) {  
+                    x0 = min(x0, x); x1 = max(x1, x);
+                    y0 = min(y0, y); y1 = max(y1, y);
+                }
+            }
+        }
+        image->release();        
+    
+        float f = CC_CONTENT_SCALE_FACTOR();
+        CCRect rect = { x0 / f,  y0 / f,  (x1 - x0 + 1) / f, (y1 - y0 + 1) / f };
+        auto* sprite = CCSprite::createWithTexture(renderTexture->getSprite()->getTexture(), rect);
+        sprite->setFlipY(true);                     
+        return sprite;
+    }
+
+    inline bool isValidObjectId(int id) {
+        static const vector<bool> table = [] {            
+            vector<bool> t(4540, false);
+            for (int v : validObjectIds) {
+                t[v] = true;
+            }
+            return t;
+        }();
+        return id >= 0 && id < (int)table.size() && table[id];
+    }
     
 
     //  
@@ -318,3 +394,15 @@ namespace sculptor {
     };
 
 }
+
+template <>
+struct matjson::Serialize<CCPoint> {
+    static matjson::Value toJson(const CCPoint& point) {
+        return matjson::makeObject({{"x", point.x}, {"y", point.y}});
+    }
+    static geode::Result<CCPoint> fromJson(const matjson::Value& value) {
+        GEODE_UNWRAP_INTO(float x, value["x"].as<float>());
+        GEODE_UNWRAP_INTO(float y, value["y"].as<float>());
+        return Ok(CCPoint{x, y});
+    }
+};

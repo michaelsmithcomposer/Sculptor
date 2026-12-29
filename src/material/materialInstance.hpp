@@ -14,6 +14,8 @@ namespace sculptor {
         static std::unique_ptr<MaterialInstance> create(Material* material, Shape* shape);    
         
         void setSource(string source);
+        void removeObjects();
+        void evaluate();
         void rebuild();
         
         Material* material;
@@ -22,7 +24,6 @@ namespace sculptor {
         vector<Ref<GameObject>> objects;
 
     private:
-
         
         Shape* shape;       
         ListenerHandle materialEditedListener;              

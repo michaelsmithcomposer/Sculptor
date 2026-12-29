@@ -2,40 +2,83 @@
 #include "lang/grammar/expression.hpp"
 #include "lang/grammar/script.hpp"
 #include "lang/runtime/functions.hpp"
-#include "lang/runtime/metaDirectives.hpp"
+#include "lang/runtime/annotations.hpp"
 
 namespace sculptor::lang {   
     
-    ScriptResult Runtime::executeScript(string source) {
+    ScriptResult Runtime::doScript(string source) {
         this->source = std::move(source);                  
-        return parse<script>(this->source).map([this]() { return ScriptParse{this->objects, this->log}; });               
-    }    
-
-    MaybeErrors Runtime::executeBlock(string_view source) {
+        return parse<script, ScriptResult>(this->source);           
+    }   
+    MaybeErrors Runtime::doBlock(string_view source) {
         if (source.empty()) return Ok();
-        return parse<block>(source);
+        return parse<block, MaybeErrors>(source);
     }   
 
-    MaybeErrors Runtime::executeIfStatement(string_view ifSource, optional<string_view> elseSource, bool predicate) {
-        if (predicate) return executeBlock(ifSource);
-        else return elseSource ? executeBlock(*elseSource) : Ok();
-    }
 
-    MaybeErrors Runtime::executeForStatement(string_view source, string name, optional<string> indexName, List list) {
-        for (int i = 0; i < list.elements.size(); i++) {             
-            variables[name] = list.elements[i];
-            if (indexName) variables[*indexName] = static_cast<float>(i);
-            GEODE_UNWRAP(executeBlock(source));            
+    MaybeValue Runtime::doVariableAssignment(Identifier id, Value value) {
+        if (std::ranges::contains(reserved_names, id.name)) return error(fmt::format("cannot assign to reserved identifier: {}", id.name), id.start, id.end);
+        if (constants.contains(id.name)) return error(fmt::format("cannot assign to constant: {}", id.name), id.start, id.end);
+        for (const auto& input : inputs) {
+            if (input.name == id.name) return error(fmt::format("cannot assign to input: {}", id.name), id.start, id.end);
+        }        
+        variables[id.name] = value;
+        return Ok(std::monostate{});
+    }
+    MaybeValue Runtime::doVariableAccess(Identifier id) {
+        if (constants.contains(id.name)) {
+            return Ok(constants.at(id.name));
+        }        
+        for (const auto& input : inputs) {
+            if (input.name == id.name) {
+                return Ok(input.value);
+            }
+        }     
+        if (variables.contains(id.name)) {
+            return Ok(variables.at(id.name));
+        }           
+        return error(fmt::format("unknown variable or input: {}", id.name), id.start, id.end);
+    }
+    MaybeValue Runtime::doFieldAssignment(Identifier id, vector<Identifier> fields, Value value) {       
+        if (!variables.contains(id.name)) return error(fmt::format("cannot set field of unknown variable: {}", id.name), fields.front().start, fields.front().end).asErr();
+        Value base = variables[id.name];
+        Value next = base;
+        for (int i = 0; i < fields.size() - 1; i++) {
+            auto field = fields[i];
+            GEODE_UNWRAP_INTO(next, getValueField(next, field.name).mapErr([&](auto) { return error(fmt::format("{} has no field {}", typeName(next), field.name), field.start, field.end).unwrapErr();}));
         }
-        return Ok();
-    }  
-    Result<> Runtime::executeAssignment(string name, Value value) {
-        if (std::ranges::contains(reserved_names, name)) return Err("reserved name: {}");
-        if (inputs.contains(name)) return Err("cannot assign to input: {}");
-        variables[name] = value;
-        return Ok();
+        auto field = fields.back();
+        if (setValueFields(base, fields, value).isOk()) {
+            variables[id.name] = base;
+            return Ok(std::monostate{});
+        }        
+        return error(fmt::format("{} has no field {} of type {}", typeName(base), field.name, typeName(value)), field.start, field.end).asErr();             
     }
-
+    MaybeValue Runtime::doFieldAccess(Value value, vector<Identifier> fields) {
+		Value v = value;
+		for (auto field : fields) {			
+			GEODE_UNWRAP_INTO(v, getValueField(v, field.name).mapErr([&](auto) { return error(fmt::format("{} has no field {}", typeName(v), field.name), field.start, field.end).unwrapErr();}));
+		}
+		return Ok(v);
+	}
+    MaybeValue Runtime::doListIndex(Value value, vector<Index> indices) {
+        Value v = value;            
+        for (auto& index : indices) {
+            GEODE_UNWRAP_INTO(List list, as<List>(v).mapErr([&](auto) { return error(fmt::format("expected list"), index.start, index.end).unwrapErr(); }));  
+            GEODE_UNWRAP_INTO(float f, as<float>(index.value).mapErr([&](auto) { return error(fmt::format("list index: expected number"), index.start, index.end).unwrapErr(); }));
+            int i = static_cast<int>(f);
+            if (i < 0 || i >= list.elements.size()) return error(fmt::format("list index: {} out of bounds", i), index.start, index.end).asErr();
+            v = list.elements[i];
+        }            
+        return Ok(v);
+    }
+    MaybeValue Runtime::doFunctionCall(string name, RawArguments arguments) {
+        if (!functions.contains(name)) return error(fmt::format("unknown function: {}", name), nullptr, nullptr);
+        Function function = functions.at(name);
+        Result<Arguments, Errors> r = resolveArguments(name, arguments, function.signature);
+        if (r.isErr()) return r.asErr();
+        return function.body(*this, r.unwrap());
+    }   
     Result<Arguments, Errors> Runtime::resolveArguments(string name, RawArguments arguments, Signature signature) {        
         int argumentCount = arguments.size();
         int count = signature.size();
@@ -51,11 +94,14 @@ namespace sculptor::lang {
         }
 
         if (!arguments.empty()) {
-            bool named = arguments.front().name.has_value();
+            bool seenNamed = false;
             Errors errors;
             for (int i = 0; i < argumentCount; i++) {
                 RawArgument argument = arguments[i];
-                if (argument.name.has_value() != named) return error(fmt::format("{}: received mix of named and positional arguments", name), argument.start, argument.end).asErr();
+                bool named = argument.name.has_value();
+                if (!named && seenNamed) return error(fmt::format("{}: positional argument cannot follow a named argument", name), argument.start, argument.end).asErr();
+                seenNamed = seenNamed || named;
+                                
                 int slot = i;                
                 if (named) {
                     optional<int> s = signatureIndex(signature, *argument.name);
@@ -83,66 +129,28 @@ namespace sculptor::lang {
         return Ok(resolved);
     }
     
-    MaybeValue Runtime::tryFunctionCall(string name, RawArguments arguments) {
-        if (!functions.contains(name)) return error(fmt::format("unknown function: {}", name), nullptr, nullptr);
-        Function function = functions.at(name);
-        Result<Arguments, Errors> r = resolveArguments(name, arguments, function.signature);
-        if (r.isErr()) return r.asErr();
-        return function.body(*this, r.unwrap());
+
+
+   
+    MaybeErrors Runtime::doIfStatement(string_view ifSource, optional<string_view> elseSource, bool predicate) {
+        if (predicate) return doBlock(ifSource);
+        else return elseSource ? doBlock(*elseSource) : Ok();
     }
 
-    MaybeValue Runtime::accessField(Value value, Field field) {
-        optional<Value> result = std::visit(
-            overloaded {
-                [&](Point value) -> optional<Value> {
-                    if (field.name == "x") return static_cast<float>(value.x);
-                    if (field.name == "y") return static_cast<float>(value.y);
-                    return nullopt;                    
-                },
-                [&](Line value) -> optional<Value> {
-                    if (field.name == "a") return value.a;
-                    if (field.name == "b") return value.b;
-                    return nullopt; 
-                },
-                [&](Triangle value) -> optional<Value> {
-                    if (field.name == "a") return value.a;
-                    if (field.name == "b") return value.b;
-                    if (field.name == "c") return value.c;
-                    return nullopt; 
-                },
-                [&](Box value) -> optional<Value> {
-                    if (field.name == "a") return value.a;
-                    if (field.name == "b") return value.b;
-                    if (field.name == "width") return value.width;					
-                    return nullopt; 
-                },
-                [&](Transform value) -> optional<Value> {
-                    if (field.name == "position") return value.position;
-                    if (field.name == "rotation") return value.rotation;
-                    if (field.name == "scale") return value.scale; 
-                    if (field.name == "flipX") return value.flipX;
-                    if (field.name == "flipY") return value.flipY;
-                    return nullopt; 
-                },
-                [&](auto) -> optional<Value> {
-                    return nullopt; 
-                }
-            },
-            value
-        );
-        if (result) return Ok(*result);
-        return error(fmt::format("{} has no field {}", typeName(value), field.name), field.start, field.end);
-    }
-    MaybeValue Runtime::accessFieldList(MaybeValue value, vector<Field> fields) {
-		GEODE_UNWRAP_INTO(Value v, value);
-		for (auto field : fields) {			
-			GEODE_UNWRAP_INTO(v, accessField(v, field));
-		}
-		return Ok(v);
-	}
+    MaybeErrors Runtime::doForStatement(string_view source, string name, optional<string> indexName, List list) {
+        for (int i = 0; i < list.elements.size(); i++) {             
+            variables[name] = list.elements[i];
+            if (indexName) variables[*indexName] = static_cast<float>(i);
+            GEODE_UNWRAP(doBlock(source));            
+        }
+        return Ok();
+    }  
 
+    size_t Runtime::indexOf(const char* position) {
+        return size_t(position - source.data());
+    }
     MaybeValue Runtime::error(string message, const char* start, const char* end) {
-        return Err(Errors{{ std::move(message), size_t(start - source.data()), size_t(end - source.data()) }});
+        return Err(Errors{{ std::move(message), indexOf(start), indexOf(end) }});
     }
     MaybeValue Runtime::typeError(string name, Arguments& arguments) {
         auto [start, end] = arguments.position();

@@ -14,10 +14,18 @@ namespace sculptor::lang {
 
     inline unordered_map<string, Function> functions = {};
 
-    inline void registerFunction(Function function) {
+    inline void fn(Function function) {
         functions[function.name] = function;
     }
 
     void registerFunctions();
+    void registerOperatorFunctions();
+    void registerTrigFunctions();
+    void registerMathFunctions();
+    void registerConstructorFunctions();
+    void registerPathFunctions();
+    void registerMiscFunctions();
+    void registerVectorFunctions();
+    void registerListFunctions();
 
 }

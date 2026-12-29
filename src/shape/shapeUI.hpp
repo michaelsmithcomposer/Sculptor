@@ -7,7 +7,10 @@ namespace sculptor {
 
     class Shape;
     class Material;
+    class Inspector;
+    class ScriptInput;
     class MaterialScroll;
+    class MaterialInstance;
     class MaterialSelectPopup;
 
     class ShapeUI : public CCDrawNode {
@@ -23,25 +26,32 @@ namespace sculptor {
 			return nullptr;
         }
         void destroy();
+        void removeScriptInput();
 
         void updateMaterials();
+        
 
     private:
 
         bool init(Shape* shape);   
         void update(float dt);          
 
-        void onSelectMaterialButton(Material* material);
         void onAddMaterialButton();
+        void onSelectMaterialButton(MaterialInstance* material);        
+        void onEditMaterialButton(MaterialInstance* material);
+        void onUnlinkMaterialButton(MaterialInstance* material);
+        void onDeleteMaterialButton(MaterialInstance* material);
 
         Shape* shape = nullptr;    
-        BlurBase* base = nullptr;    
-        Material* selectedMaterial = nullptr;
+        BlurBase* base = nullptr;     
+        Inspector* inspector = nullptr;    
+        ScriptInput* scriptInput = nullptr;
         MaterialScroll* materialScroll = nullptr; 
+        MaterialInstance* selectedMaterial = nullptr;
         MaterialSelectPopup* materialSelectPopup = nullptr;
 
         CCMenuItemSpriteExtra* editButton = nullptr;
-        CCMenuItemSpriteExtra* copyButton = nullptr;
+        CCMenuItemSpriteExtra* unlinkButton = nullptr;
         CCMenuItemSpriteExtra* deleteButton = nullptr;
           
         static constexpr CCSize size = {100, 125};

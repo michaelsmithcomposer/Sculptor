@@ -1,8 +1,8 @@
 #pragma once
-#include <Geode/Geode.hpp>
-#include "../manager.hpp"
+#include"lib/utilities.hpp"
+#include "manager.hpp"
 
-using namespace geode::prelude;
+
 
 #include <Geode/modify/LevelEditorLayer.hpp>
 class $modify(LevelEditorLayer) {
@@ -13,4 +13,7 @@ class $modify(LevelEditorLayer) {
 
 		return true;
 	}
+
+	
 };
+

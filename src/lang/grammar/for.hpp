@@ -20,14 +20,14 @@ namespace sculptor::lang {
             + dsl::position
         );
         static constexpr auto value = lexy::callback_with_state<MaybeValue>(
-            [](Runtime& runtime, const char* start, string name, lexy::nullopt, MaybeValue maybeList, string_view source, const char* end) -> MaybeValue {
+            [](Runtime& runtime, const char* start, Identifier id, lexy::nullopt, MaybeValue maybeList, string_view source, const char* end) -> MaybeValue {
                 // TODO: error name
                 GEODE_UNWRAP_INTO(List list, as<List>(maybeList).mapErr([&](auto) { return runtime.error("list error", start, end).unwrapErr(); }));
-                return asMaybeValue(runtime.executeForStatement(source, name, nullopt, list));
+                return asMaybeValue(runtime.doForStatement(source, id.name, nullopt, list));
             },
-            [](Runtime& runtime, const char* start, string name, string indexName, MaybeValue maybeList, string_view source, const char* end) -> MaybeValue {
+            [](Runtime& runtime, const char* start, Identifier id, Identifier indexId, MaybeValue maybeList, string_view source, const char* end) -> MaybeValue {
                 GEODE_UNWRAP_INTO(List list, as<List>(maybeList).mapErr([&](auto) { return runtime.error("list error", start, end).unwrapErr(); }));
-                return asMaybeValue(runtime.executeForStatement(source, name, indexName, list));
+                return asMaybeValue(runtime.doForStatement(source, id.name, indexId.name, list));
             }
         );
 

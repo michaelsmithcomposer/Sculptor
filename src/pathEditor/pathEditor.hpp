@@ -22,17 +22,22 @@ namespace sculptor {
             delete n;
             return nullptr;
         }
-        static PathEditor* createDefault(bool open);
+        static PathEditor* createDefault(bool open, CCPoint position);       
 
         void onEdit();
 
         void setActive(bool active);
         void swapActive();
-        void transformPath(CCAffineTransform transform);        
+        void transformPath(CCAffineTransform transform);     
+        void setQuality(float quality);   
 
         CCRect bounds();
 
+        matjson::Value toJson();
+        static Result<PathEditor*> fromJson(const matjson::Value& value);
+
         bool active = false;
+        float quality = 1;
 
         friend class PathData;
 
@@ -48,9 +53,9 @@ namespace sculptor {
         PathNode* addBranch(PathNode* parent);
         void removeNode(PathNode* node, bool doCallback = true);   
         void convertNode(PathNode* node);
+        int nodeId(PathNode* node);
         
-        vector<vector<PathNode*>> segments();
-        
+        vector<vector<PathNode*>> segments();        
         
         Path approximateSegment(vector<PathNode*> segment);  
         void approximateSpanningPath(Path& result, PathNode* origin = nullptr);     
@@ -65,7 +70,7 @@ namespace sculptor {
 
         bool open;
         
-        float quality = 1;
+        
 
        
 

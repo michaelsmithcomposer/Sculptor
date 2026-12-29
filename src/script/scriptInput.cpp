@@ -1,43 +1,46 @@
 #include "scriptInput.hpp"
 #include "lib/ui.hpp"
+#include "shape/shapeUI.hpp"
 #include "material/materialInstance.hpp"
 #include "manager.hpp"
 
 
 namespace sculptor {  
 
-    bool ScriptInput::init(MaterialInstance* material) {
+    bool ScriptInput::init(ShapeUI* shapeUI, MaterialInstance* materialInstance) {
         if (!CCNode::init()) return false;
         scheduleUpdate();
 
-        this->material = material;
+        this->shapeUI = shapeUI;
+        this->materialInstance = materialInstance;
 
-        CCSize size = {width, manager()->getContentHeight()};
+        CCSize size = {width, manager()->getContentHeight()};        
         setContentSize(size);
         setAnchorPoint({0.5, 0.5});
+        setZOrder(500);
 
-        auto base = Base::create(size, Colors::page);
+        auto color = Colors::page;        
+        auto base = BlurBase::create(size, ccc4f(color.r, color.g, color.b, 0.7));
         addChildAtPosition(base, Anchor::Center);
 
         CCNode* inner = CCNode::create();
         inner->setContentSize({size.width - padding * 2, size.height - padding * 2});
         inner->setAnchorPoint({0.5, 0.5});
         inner->setLayout(SimpleColumnLayout::create());
-        base->contentNode->addChildAtPosition(inner, Anchor::Center);
+        base->addChildAtPosition(inner, Anchor::Center);
 
         drawNode = CCDrawNode::create();
         drawNode->setBlendFunc({GL_DST_COLOR, GL_ZERO});
-        base->contentNode->addChildAtPosition(drawNode, Anchor::Center);
+        base->addChildAtPosition(drawNode, Anchor::Center);
 
         textInput = TextInputExt::create({size.width, size.height - debugHeight}, [&](string source) {             
             this->lastEditTime = std::chrono::steady_clock::now();
             this->editDirty = true;
             this->drawNode->clear();
         });
-        textInput->getBGSprite()->setColor(ccc3BFromccc4F(Colors::page));
-        textInput->getBGSprite()->setOpacity(255);
-        textInput->setTextColor(ccc4(0, 0, 0, 255));
-        textInput->setCaretColor(ccc4(0, 0, 0, 255));        
+        textInput->setString(materialInstance->material->source);        
+        textInput->setTextColor(ccc4(10, 20, 48, 255));
+        textInput->setCaretColor(ccc4(10, 20, 48, 255));        
         inner->addChild(textInput);
 
         debugRect = roundedRect({size.width, debugHeight}, Colors::page);   
@@ -51,25 +54,27 @@ namespace sculptor {
 
         inner->updateLayout();     
         
-        base->contentNode->addChildAtPosition(createMenuWithButton({15, 15}, ButtonSprite::create("X"), [](auto) {}), Anchor::TopRight);
+        base->addChildAtPosition(createMenuWithButton({15, 15}, Base::create({15, 15})->with(CCSprite::create("back.png"_spr)), [&](auto) { this->shapeUI->removeScriptInput(); }), Anchor::TopRight, {-15, -15});
 
         return true;
     }
-
     void ScriptInput::update(float dt) {
         auto now = std::chrono::steady_clock::now();
         if (editDirty && now - lastEditTime >= editTime) {
             editDirty = false;
-            material->setSource(textInput->getString());            
+            materialInstance->setSource(textInput->getString());            
         }            
-        display();      
-           
+        display();              
+    }
+    void ScriptInput::setMaterial(MaterialInstance* materialInstance) {
+        this->materialInstance = materialInstance;
+        textInput->setString(materialInstance->material->source);
     }
 
     void ScriptInput::display() {
         drawNode->clear();
         drawNode->removeAllChildren();
-        if (GEODE_UNWRAP_EITHER(result, errors, material->scriptResult)) {            
+        if (GEODE_UNWRAP_EITHER(result, errors, materialInstance->scriptResult)) {            
             if (!result.log.empty()) {
                 debugRect->setColor(ccc3BFromccc4F(Colors::logLight));
                 debugLabel->setColor(ccc3BFromccc4F(Colors::logDark));

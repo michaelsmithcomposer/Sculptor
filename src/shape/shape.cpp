@@ -7,16 +7,18 @@
 
 namespace sculptor {
 
-    Shape* Shape::createDefault(bool open) {
-        auto editor = PathEditor::createDefault(open);        
-        editor->setActive(false);
-        return Shape::create(editor, {});
+    Shape* Shape::createDefault(bool open, CCPoint position) {
+        auto editor = PathEditor::createDefault(open, position);        
+        editor->setActive(false);        
+        auto m = manager();
+        auto materials = m->getMaterials();        
+        return Shape::create(editor, {materials.empty() ? m->copyMaterial(m->getMaterialTemplates().front()) : materials.front()});
     }
 
-    vector<Material*> Shape::getMaterials() {
-        vector<Material*> result;
+    vector<MaterialInstance*> Shape::getMaterials() {
+        vector<MaterialInstance*> result;
         for (const auto& instance : materialInstances) {
-            result.push_back(instance->material);
+            result.push_back(instance.get());
         }
         return result;
     }
@@ -24,14 +26,18 @@ namespace sculptor {
         materialInstances.push_back(MaterialInstance::create(material, this));
         if (ui) ui->updateMaterials();
     }   
-    
+    void Shape::removeMaterial(MaterialInstance* material) {
+        material->removeObjects();
+        std::erase_if(materialInstances, [material](const unique_ptr<MaterialInstance>& m) { return m.get() == material; });
+        if (ui) ui->updateMaterials();
+    }    
     void Shape::onMaterialEdited(Material* material) {
-        relink();
+        relink();        
         if (ui) ui->updateMaterials();
     }
 
-    PathData Shape::pathData(PathEffects effects) {
-        return PathData::create(pathEditor, effects);
+    PathData Shape::pathData() {
+        return PathData::create(pathEditor);
     }
 
     bool Shape::init(PathEditor* pathEditor, vector<Material*> materials) {
@@ -40,36 +46,40 @@ namespace sculptor {
 
         this->pathEditor = pathEditor;
         addChild(pathEditor);
-        manager()->editorNode->addChild(this);
+        for (const auto& material : materials) {
+            addMaterial(material);
+        }        
 
-        anchorObject = ObjectState{ .id = 211, .position = {0, 0} }.create();
+        anchorObject = ObjectState{ .id = 211, .position = {15, 15} }.create();              
 
         pathEditedListener = PathEditedEvent(pathEditor).listen([this]() { onPathEdited(); });
         touchEndedListener = TouchEndedEvent().listen([this](CCTouch* touch) { onTouchEnded(); });
+       
+        onPathEdited();
 
         return true;
     }    
-    void Shape::update(float dt) {
-		anchorObject->setOpacity(0);
-		anchorObject->setVisible(false);		
-		CCAffineTransform transform = anchorTransform();	
-
-		if (!CCAffineTransformEqualToTransform(transform, lastAnchorTransform)) {			
-			pathEditor->transformPath(CCAffineTransformConcat(CCAffineTransformInvert(lastAnchorTransform), transform));
-			updateLastAnchorTransform();
-		}
-		selected = anchorObject->m_isSelected;
-		if (lastSelected != selected) {
+    void Shape::update(float dt) {             
+        if (!LevelEditorLayer::get()->findGameObject(anchorObject->m_uniqueID)) {            
+            onAnchorRemoved();
+            return;
+        }   
+        anchorObject->setOpacity(0);
+        anchorObject->setVisible(false);		
+        CCAffineTransform transform = anchorTransform();	
+        if (!isClose(transform, lastAnchorTransform)) {			
+            pathEditor->transformPath(CCAffineTransformConcat(CCAffineTransformInvert(lastAnchorTransform), transform));
+            updateLastAnchorTransform();
+        }
+        selected = anchorObject->m_isSelected;
+        if (lastSelected != selected) {
             if (selected) { onSelect(); }     
             else { onDeselect(); }
             lastSelected = selected;	
-        }
-
-        
-
+        }  
     }
 
-    void Shape::onSelect() {
+    void Shape::onSelect() {        
 		rebuild();
 		anchorObject->updateCustomScaleX(bounds.size.width / gdUnit);
 		anchorObject->updateCustomScaleY(bounds.size.height / gdUnit);
@@ -81,12 +91,25 @@ namespace sculptor {
 		anchorObject->updateCustomScaleY(0.1);
 		updateLastAnchorTransform();
         pathEditor->setActive(false);
-        ui->destroy();
+        if (ui) ui->destroy();
     }
-    void Shape::onPathEdited() {
+    void Shape::onAnchorRemoved() {  
+        log::info("removed");      
+        for (const auto& instance : materialInstances) {
+            instance->removeObjects();
+        }
+        if (ui) ui->destroy();
+        manager()->removeShape(this);
+    }
+    void Shape::onPathEdited() {        
         bounds = pathEditor->bounds();
 		updateAnchorPosition();
 		rebuild();
+        for (const auto& instance : materialInstances) {
+            if (instance->scriptResult.isErr()) {
+                instance->removeObjects();
+            }
+        }
     }
     void Shape::onTouchEnded() {
         if (anchorObject->m_isSelected) {
@@ -136,6 +159,38 @@ namespace sculptor {
 		}
         objects.push_back(anchorObject);
 		linkObjects(objects);
+    }
+
+    GameObject* Shape::getAnchorObject() {
+        return anchorObject;
+    }
+    void Shape::addObjectsToGroup(int id) {
+        for (const auto& materialInstance : materialInstances) {
+            for (const auto& object : materialInstance->objects) {
+                object->addToGroup(id);
+            }
+        }
+        anchorObject->addToGroup(id);
+    }
+
+    matjson::Value Shape::toJson() {
+        vector<int> materialValues;
+        for (const auto& materialInstance : materialInstances) {
+            materialValues.push_back(manager()->materialId(materialInstance->material));
+        }
+        return matjson::makeObject({{"pathEditor", pathEditor->toJson()}, {"materials", materialValues}});
+    }
+    Result<Shape*> Shape::fromJson(const matjson::Value& value) {
+        GEODE_UNWRAP_INTO(PathEditor* pathEditor, PathEditor::fromJson(value["pathEditor"]));
+        GEODE_UNWRAP_INTO(vector<int> materialValues, value["materials"].as<vector<int>>());
+        vector<Material*> materials;
+        auto m = manager()->getMaterials();
+        for (const auto& id : materialValues) {
+            if (id >= 0 && id < m.size()) {
+                materials.push_back(m[id]);
+            }
+        }
+        return Ok(Shape::create(pathEditor, materials));
     }
 
 }

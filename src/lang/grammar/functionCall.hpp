@@ -17,7 +17,7 @@ namespace sculptor::lang {
 		}();
         static constexpr auto value = lexy::callback<RawArgument>(
 			[](const char* start, MaybeValue value, const char* end) { return RawArgument{ nullopt, value, start, end }; },
-			[](const char* start, std::string name, MaybeValue value, const char* end) { return RawArgument{ name, value, start, end }; }
+			[](const char* start, Identifier id, MaybeValue value, const char* end) { return RawArgument{ id.name, value, start, end }; }
 		);
     };
     struct argument_list {
@@ -30,11 +30,11 @@ namespace sculptor::lang {
 			return dsl::peek(id + dsl::lit_c<'('>) >> (dsl::position + dsl::p<identifier> + dsl::p<argument_list> + dsl::position);
 		}();
         static constexpr auto value = lexy::callback_with_state<MaybeValue>(
-            [](Runtime& runtime, const char* start, string name, RawArguments arguments, const char* end) -> MaybeValue {
-                if (!functions.contains(name)) return runtime.error(fmt::format("unknown function: {}", name), start, end);
-                Function function = functions.at(name);
+            [](Runtime& runtime, const char* start, Identifier id, RawArguments arguments, const char* end) -> MaybeValue {
+                if (!functions.contains(id.name)) return runtime.error(fmt::format("unknown function: {}", id.name), start, end);
+                Function function = functions.at(id.name);
 
-                Result<Arguments, Errors> r = runtime.resolveArguments(name, arguments, function.signature);
+                Result<Arguments, Errors> r = runtime.resolveArguments(id.name, arguments, function.signature);
                 if (r.isErr()) return asMaybeValue(r);
                 
                 return function.body(runtime, r.unwrap());
